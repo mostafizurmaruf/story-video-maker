@@ -1,5 +1,5 @@
 // render.mjs - drives the stage in a hidden Chrome (no npm packages needed, Node 22+).
-// node render.mjs <project> <check|board|still|video|cues> --shape tall|wide [--t 3,8.5] [--row 4] [--jobs 4] [--from s --to s] [--out path]
+// node render.mjs <project> <check|board|still|thumb|video|cues> --shape tall|wide [--t 3,8.5] [--row 4] [--jobs 4] [--from s --to s] [--out path]
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const [, , projArg, mode, ...rest] = process.argv, opt = (k, d) => { const i = rest.indexOf('--' + k); return i < 0 ? d : rest[i + 1]; };
 const here = path.dirname(fileURLToPath(import.meta.url)), proj = path.resolve(projArg), shape = opt('shape', 'tall'), FPS = +opt('fps', 30), out = path.join(proj, 'out'); fs.mkdirSync(out, { recursive: true });
@@ -21,6 +21,8 @@ const ff = (args, input) => { const p = spawn('ffmpeg', ['-v', 'error', '-y', ..
 const main = async () => {
   if (mode === 'cues') { const b = await open(); fs.writeFileSync(path.join(proj, 'cues.json'), JSON.stringify(await b.run('soundCues()'))); await b.close(); return; }
   if (mode === 'check') { const b = await open(), L = await b.run('audit()'); console.log(`${b.info.rows.length} rows, ${b.info.dur.toFixed(1)} s, ${shape} ${b.info.w}x${b.info.h}${b.info.font ? '' : ' - WARNING: the Bangla font did not load (no internet?), a system font is used'}`); console.log(L.length ? L.map(x => ' - ' + x).join('\n') : 'nothing to fix'); await b.close(); return; }
+  if (mode === 'thumb') { const b = await open(), r = await b.run(`thumb(${JSON.stringify({ ...(opt('row') ? { row: +opt('row') } : {}), ...(opt('title') ? { t: opt('title') } : {}) })})`), f = path.join(out, `thumb_${shape}.jpg`), buf = Buffer.from(r.src.split(',')[1], 'base64'); await b.close();
+    fs.writeFileSync(f, buf); console.log(`${f}  (from row ${r.row})`); return; }
   if (mode === 'still') { const b = await open(), ts = opt('row') ? opt('row').split(',').map(n => { const r = b.info.rows[n - 1]; return r.s + (r.end - r.s) * .8; }) : opt('t', '1').split(',').map(Number); for (const t of ts) { const f = path.join(out, `still_${shape}_${t.toFixed(1)}.jpg`); fs.writeFileSync(f, await b.jpg(t)); console.log(f); } await b.close(); return; }
   if (mode === 'board') { // pages of 12 pictures; two moments per long row
     const b = await open(), shots = []; b.info.rows.forEach((r, i) => { const d = r.end - r.s; (d > 4 ? [.3, .88] : [.8]).forEach(k => shots.push([i + 1, r.s + d * k])); }); const per = shape === 'wide' ? 12 : 10, cols = shape === 'wide' ? 4 : 5, cw = shape === 'wide' ? 480 : 360, ch = shape === 'wide' ? 270 : 640;

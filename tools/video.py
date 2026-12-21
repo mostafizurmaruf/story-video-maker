@@ -8,7 +8,8 @@
   python3 video.py still PROJECT --row 4,9 | --t 12.5  full-size pictures
   python3 video.py sound PROJECT [--music file]        music + effects + voice
   python3 video.py render PROJECT [--shape wide]       the finished video (tall = 1080x1920, wide = 1920x1080)
-  python3 video.py verify PROJECT [--shape wide]       measure the finished file and make a sheet from it"""
+  python3 video.py verify PROJECT [--shape wide]       measure the finished file and make a sheet from it
+  python3 video.py thumb PROJECT [--row 7] [--title T] [--shape wide]  thumbnail picture (tall 1080x1920, wide 1280x720)"""
 import argparse, json, pathlib, random, re, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -122,9 +123,9 @@ def verify(a):
 
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument('step', choices=['doctor', 'new', 'time', 'check', 'board', 'still', 'sound', 'render', 'verify'])
+ap.add_argument('step', choices=['doctor', 'new', 'time', 'check', 'board', 'still', 'sound', 'render', 'verify', 'thumb'])
 ap.add_argument('project', nargs='?', type=lambda p: pathlib.Path(p).expanduser().resolve())
-for k in ('--script', '--voice', '--row', '--t', '--from', '--to', '--jobs', '--out', '--music'):
+for k in ('--script', '--voice', '--row', '--t', '--from', '--to', '--jobs', '--out', '--music', '--title'):
     ap.add_argument(k)
 ap.add_argument('--music-gain', type=float, default=1.0)
 ap.add_argument('--shape', choices=['tall', 'wide'], default='tall')
@@ -132,12 +133,12 @@ ap.add_argument('--method', choices=['auto', 'pauses'], default='auto')
 a = ap.parse_args()
 if a.step != 'doctor' and not a.project:
     sys.exit('name the project folder')
-if a.step in ('check', 'board', 'still', 'render'):
+if a.step in ('check', 'board', 'still', 'render', 'thumb'):
     if a.step == 'render':
         voice_of(a.project)
         if not (a.project / 'mix.wav').exists():
             sys.exit('run the sound step first')
-    extra = [x for k in ('row', 't', 'from', 'to', 'jobs', 'out') if getattr(a, k) for x in ('--' + k, getattr(a, k))]
-    node(a.project, 'video' if a.step == 'render' else a.step, '--shape', a.shape, *extra)
+    extra = [x for k in ('row', 't', 'from', 'to', 'jobs', 'out', 'title') if getattr(a, k) for x in ('--' + k, getattr(a, k))]
+    node(a.project, {'render': 'video'}.get(a.step, a.step), '--shape', a.shape, *extra)
 else:
     {'doctor': doctor, 'new': new, 'time': timing, 'sound': sound, 'verify': verify}[a.step](a)

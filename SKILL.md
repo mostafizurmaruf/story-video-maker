@@ -11,8 +11,8 @@ account, API key or paid service is needed.
 Talk to the user in their own language, short and plain. Run every command yourself.
 
 ## What this skill does not do
-It only makes videos. It does not write scripts, make voices, or make thumbnails, cover pictures, titles, descriptions or
-hashtags. If the user asks for one of these, say in one line that this skill only makes the video, and carry on.
+It makes the video and, at the end, one thumbnail for it. It does not write scripts, make voices, or write descriptions or
+hashtags. If the user asks for one of these, say in one line that this skill does not make it, and carry on.
 
 ## 1. Ask for both files first ⛔
 Before any other work you need:
@@ -67,15 +67,29 @@ make the whole video without asking.
     python3 <skill>/tools/video.py render <folder>
     python3 <skill>/tools/video.py verify <folder>
 
-Run `render` in the background: it can take longer than the video itself. Look at the sheet `verify` makes. Then give the
-user `out/video_tall.mp4` (1080×1920).
+Run `render` in the background: it can take longer than the video itself. Look at the sheet `verify` makes. Then make the
+thumbnail (step 6b) and give the user `out/video_tall.mp4` (1080×1920) together with `out/thumb_tall.jpg`.
+
+## 6b. Thumbnail
+    python3 <skill>/tools/video.py thumb <folder>
+
+It draws one clean moment of the story (no bubbles) with a big title on it. Before running it, add to `story.js`:
+`thumb: { row: 12, t: 'মায়ের শেষ চিঠি,|যা বদলে দিল সব' }`.
+- `row`: the strongest moment, where the main people show the story's feeling (shock, tears, a meeting). Left out = the row
+  with the most people. `at: .5` picks a moment inside the row (0 = start, 1 = end, default .8).
+- `t`: 2–7 words in the story's language that make people want to watch, taken from the story itself. Do not give away the
+  ending. `|` breaks the line. Optional `sub` (a small second line) and `col` (colour of the first line).
+- `--row` and `--title` on the command try other choices without editing `story.js`.
+
+**Look at the picture yourself**: faces visible, title not covering a face, words readable small. Fix and run again.
+It writes `out/thumb_tall.jpg` (1080×1920) or, with `--shape wide`, `out/thumb_wide.jpg` (1280×720, for YouTube).
 
 ## 7. Ask about YouTube ⛔
 After the 9:16 video is delivered, ask: **"YouTube-এর জন্য 16:9 ভিডিওও বানাব?"**
 - No: finished.
 - Yes: the same story is framed again for the wide screen (not cropped). Run `check`, `board`, `render` and `verify` again with
   `--shape wide`, look at the boards, fix what only breaks in wide (`camWide` in a row changes the camera for wide only), and
-  deliver `out/video_wide.mp4` (1920×1080).
+  deliver `out/video_wide.mp4` (1920×1080) with `out/thumb_wide.jpg` from `thumb --shape wide`.
 
 Never make the 16:9 version without a yes.
 

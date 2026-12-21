@@ -110,3 +110,22 @@ function audit() {
 function soundCues() { const E = []; ROWS.forEach(R => { for (const f of R.sfx || []) E.push({ n: f.n, t: cue(R, f.on, 1), g: f.g || 1, d: f.d }); for (const b of [].concat(R.bubble || [])) E.push({ n: 'pop', t: cue(R, b.on, 1), g: .5 }); for (const o of R.people) if (o.enter || o.to != null || o.exit) E.push({ n: 'steps', t: cue(R, o.on, 1), d: Math.min(2.6, R.end - cue(R, o.on, 1)), g: .6, run: !!o.run }); if (R.fresh) { let e = R.end; for (let j = R.i + 1; ROWS[j] && !ROWS[j].fresh; j++) e = ROWS[j].end; const out = OUT.includes(R.set), am = R.amb || (R.time === 'rain' ? 'rain' : out && R.time === 'night' ? 'crickets' : ['street', 'station', 'bus'].includes(R.set) ? 'road' : R.set === 'river' ? 'water' : out ? 'birds' : null); if (am && am !== 'none') E.push({ n: am, t: R.s, d: e - R.s, bed: true, g: 1 }); } }); return { dur: DUR, cues: E, music: (STORY.music || [{ row: 1, mood: 'warm' }]).map(m => ({ t: ROWS[(m.row || 1) - 1].s, mood: m.mood })) }; }
 window.ready = (async () => { try { await Promise.race([Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 40px "Baloo Da 2"`, 'কখগ ১২৩ abc'))), new Promise(r => setTimeout(r, 9000))]); } catch (e) {} build(); return { dur: DUR, rows: ROWS.map(r => ({ s: r.s, end: r.end, say: r.say })), w: W, h: H, font: document.fonts.check('700 40px "Baloo Da 2"', 'ক') }; })();
 window.grab = (t, q = .92) => { frame(t); return cv.toDataURL('image/jpeg', q); };
+// thumbnail: one clean moment (no bubbles, no fade) with the story's big title on top. STORY.thumb = { row, at, t, sub, col }
+window.thumb = (o = {}) => {
+  const T = { ...(STORY.thumb || {}), ...o }, busy = r => r.people.length * 2 + (r.by ? 1 : 0) + (r.set === 'card' ? -9 : 0);
+  const R = T.row ? ROWS[T.row - 1] : ROWS.slice(1, -1).reduce((a, r) => busy(r) > busy(a) ? r : a, ROWS[Math.floor(ROWS.length / 3)] || ROWS[0]);
+  if (!R) throw new Error(`there is no row ${T.row}`);
+  const t = R.s + (R.end - R.s) * (T.at ?? .8); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; drawRow(R, t);
+  const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .45, W / 2, H / 2, Math.hypot(W, H) * .56); v.addColorStop(0, 'rgba(43,33,69,0)'); v.addColorStop(1, 'rgba(43,33,69,.28)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+  if (T.t) {
+    let size = WIDE ? 150 : 140, L; const max = W - (WIDE ? 160 : 110), parts = String(T.t).split('|').map(x => x.trim()); for (; size > 60; size -= 6) { L = parts.flatMap(x => wrapText(x, max, size)); if (L.length <= (WIDE ? 2 : 3)) break; }
+    const lh = size * 1.12, sub = T.sub ? size * .42 : 0, h = L.length * lh + (sub ? sub * 1.6 : 0), mid = WIDE ? H - 70 - h / 2 : 230 + h / 2, top = !WIDE; // 9:16: title in the sky above the people
+    const a = top ? 0 : mid - h / 2 - 180, z = top ? mid + h / 2 + 200 : H, g = c.createLinearGradient(0, a, 0, z), d = top ? [1, 0] : [0, 1]; g.addColorStop(d[0], 'rgba(24,18,48,0)'); g.addColorStop(.5, 'rgba(24,18,48,.55)'); g.addColorStop(d[1], 'rgba(24,18,48,.78)'); c.fillStyle = g; c.fillRect(0, a, W, z - a);
+    const line = (s, y, sz, fill) => { c.font = `700 ${sz}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = sz * .16; c.strokeStyle = INK; c.strokeText(s, W / 2, y); c.fillStyle = fill; c.fillText(s, W / 2, y); };
+    L.forEach((s, i) => line(s, mid - h / 2 + lh * (i + .5), size, i === 0 ? (T.col || '#ffd23f') : '#ffffff'));
+    if (sub) line(T.sub, mid + h / 2 - sub * .6, sub, '#ffffff');
+  }
+  if (STORY.mark) { c.save(); c.globalAlpha = .8; words(STORY.mark, W - 40, WIDE ? 50 : 140, WIDE ? 34 : 38, '#ffffff', 600, 'right'); c.restore(); }
+  const k = document.createElement('canvas'); k.width = WIDE ? 1280 : W; k.height = WIDE ? 720 : H; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, k.width, k.height);
+  return { row: R.i + 1, src: k.toDataURL('image/jpeg', .93) };
+};
