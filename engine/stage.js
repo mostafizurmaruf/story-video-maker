@@ -97,9 +97,7 @@ function frame(t) {
   const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .5, W / 2, H / 2, Math.hypot(W, H) * .56); g.addColorStop(0, 'rgba(43,33,69,0)'); g.addColorStop(1, 'rgba(43,33,69,.13)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   for (const b of [].concat(R.bubble || [])) bubble(R, b, t, heads, cam);
   for (const f of R.fx || []) if (f.fx === 'flash') { const q = t - cue(R, f.on); if (q >= 0 && q < .22) { c.fillStyle = `rgba(255,255,255,${.75 * (1 - q / .22)})`; c.fillRect(0, 0, W, H); } } else if (f.fx === 'dim') { const k = ease((t - cue(R, f.on)) / .8); c.fillStyle = `rgba(24,18,48,${.45 * k})`; c.fillRect(0, 0, W, H); }
-  // a coloured sheet sweeps across at the start of a row marked turn:true
-  for (const [X, q] of [[R, t - R.s], [ROWS[R.i + 1], R.end - t]]) if (X && X.turn && q >= 0 && q < .26) { const k = 1 - q / .26, inn = X === R, col = mix(pick(CLOTH, X.i, 3), '#fff4e2', .45), w = W * 1.3 * ease(k); c.fillStyle = col; c.beginPath(); if (inn) { c.moveTo(W + 10, 0); c.lineTo(W - w, 0); c.lineTo(W - w + 160, H); c.lineTo(W + 10, H); } else { c.moveTo(-10, 0); c.lineTo(w, 0); c.lineTo(w - 160, H); c.lineTo(-10, H); } c.fill(); }
-  if (R.i === 0 && t < .35) { c.fillStyle = `rgba(255,255,255,${.8 * (1 - t / .35)})`; c.fillRect(0, 0, W, H); } if (DUR - t < .7) { c.fillStyle = `rgba(24,18,48,${1 - (DUR - t) / .7})`; c.fillRect(0, 0, W, H); }
+  if (DUR - t < .7) { c.fillStyle = `rgba(24,18,48,${1 - (DUR - t) / .7})`; c.fillRect(0, 0, W, H); }
   if (STORY.mark) { c.save(); c.globalAlpha = .62; c.shadowColor = 'rgba(30,20,50,.55)'; c.shadowBlur = 8; words(STORY.mark, W - 40, WIDE ? H - 44 : H - 330, WIDE ? 30 : 34, '#ffffff', 600, 'right'); c.restore(); }
 }
 // checks every row and returns a plain list of things to fix

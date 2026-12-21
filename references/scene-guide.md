@@ -34,7 +34,6 @@ camera glides. Then write only what changes.
 | `sfx` | `[{ n: 'knock', on: 'দরজায়' }]` |
 | `amb` | scene sound: `rain road water birds crickets none` (chosen by itself if left out) |
 | `scroll` | the ground moves: for walking, riding, driving. Number = speed |
-| `turn` | `true` = a colour sheet sweeps in; use for a jump in time or place |
 
 `on` is always **a word of that row** (its beginning is enough, `'মা#2'` = second time) or seconds from the start of the row.
 
