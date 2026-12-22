@@ -33,7 +33,7 @@ camera glides. Then write only what changes.
 | `text` | big words in the scene: `[{ t: '৳৫০,০০০', y: -560, size: 130, on: 'হাজার', plate: '#fff6df' }]` |
 | `fx` | `shake`, `flash`, `dim`: `[{ fx: 'shake', on: 'ভেঙে' }]` |
 | `sfx` | `[{ n: 'knock', on: 'দরজায়' }]` |
-| `amb` | scene sound: `rain road water birds crickets none` (chosen by itself if left out) |
+| `amb` | background sound, chosen by itself if left out: `'wind'`, `['crowd', 'road']`, `[{ n: 'rain', g: .6 }]` or `'none'`. Stays until the next `set` or `amb`. See Sounds |
 | `scroll` | the ground moves: for walking, riding, driving. Number = speed |
 
 `on` is always **a word of that row** (its beginning is enough, `'মা#2'` = second time) or seconds from the start of the row.
@@ -82,6 +82,17 @@ cycle at `s: 1.15`, rider `{ x: -40, y: -82, sitOn: 'chair', seat: 120, act: 'ri
 
 ## Sounds (`sfx`)
 knock door thud boom slap break ring buzz bell ding coin paper tick heart horn shine thunder. `g` = loudness, `d` = seconds. Bubbles and footsteps have their own small sounds already.
+
+**Background of the place** comes by itself from `set` and `time`: market crowd, children at school, station, kitchen, office, hospital, a quiet room ...
+At night crickets replace birds and children; `rain` sounds open outside, dull inside and hard on the roof of `tinRoom`, with far thunder now and then.
+Names for `amb`: rain rainTin rainIn thunderFar wind water road crowd kids birds crickets hush sizzle fire engine train monitor typing.
+Use `amb` only when the story needs something else, for example `amb: 'none'` for a silent shock. `ambGain: 1.3` at the top of STORY (beside `music`) makes all of them louder, `.7` softer.
+
+**Real recordings (optional)**: put files in `<project>/sounds/` (mp3 wav m4a ogg flac). `bazaar.mp3` (a `set` name) replaces the whole
+background of that place by day, `bazaar-night.mp3` at night; rain is still added on top. `rain.mp3` (a name from the list above) replaces that one sound.
+30-60 seconds is enough, it repeats without a gap, and the loudness is set by itself. An `amb` in the row wins over a place recording. Most useful for
+`bazaar`, `school` and `mosque`: crowds, children and the azan sound best when real. Use only sounds the user may publish. Run `sound` again after adding one.
+
 Music moods: warm happy sad tense hope none. `sound --music file.mp3` uses a track the user supplies.
 
 ## extra.js: new drawings for this story

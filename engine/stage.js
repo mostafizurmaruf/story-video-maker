@@ -106,8 +106,33 @@ function audit() {
     if (len > 8) oops(i, `is ${len.toFixed(1)} s long: split it or add an action on a word`); for (const f of R.sfx || []) cue(R, f.on); if (R.by && !STORY.cast[R.by]) oops(i, `"${R.by}" is not in the cast`); R.people.forEach(p => STORY.cast[p.who] || oops(i, `"${p.who}" is not in the cast`)); if (R.by && STORY.cast[R.by] && !R.people.some(p => p.who === R.by) && !R.voiceOff) oops(i, `${R.by} speaks but is not on screen (add voiceOff:true if that is meant)`); });
   return PROBLEMS;
 }
+// background sound of each place: [name, loudness]. Outdoors these are heard by day; night and rain change them below.
+const AMB = {
+  yard: [['birds', 1], ['wind', .5]], village: [['birds', 1], ['wind', .6]], field: [['wind', 1], ['birds', .7]], river: [['water', 1], ['birds', .6]],
+  street: [['road', 1]], bazaar: [['crowd', 1], ['road', .3]], roof: [['wind', .8], ['road', .4]], mosque: [['birds', .8], ['wind', .6]],
+  graveyard: [['wind', 1.2]], school: [['kids', 1], ['birds', .5]], station: [['train', 1], ['crowd', .6]],
+  room: [['hush', 1], ['birds', .25]], tinRoom: [['hush', .8], ['birds', .5]], kitchen: [['sizzle', 1], ['hush', .6]], mudKitchen: [['fire', 1], ['birds', .4]],
+  hospital: [['monitor', 1], ['hush', 1.2]], office: [['typing', 1], ['hush', 1.3]], classroom: [['kids', .35], ['hush', .8]], shop: [['road', .45], ['crowd', .3]], bus: [['engine', 1]],
+};
+const HUSHED = ['birds', 'kids'];  // not heard at night or in the rain
+function ambOf(R) {
+  const out = OUT.includes(R.set) || R.outdoors, own = AMB[R.set] || (R.set === 'card' ? [] : out ? AMB.yard : [['hush', 1]]);
+  if (R.ambNow != null) return [].concat(R.ambNow).map(x => typeof x === 'string' ? { n: x, g: 1 } : { n: x.n, g: x.g ?? 1 }).filter(x => x.n !== 'none');
+  const night = R.time === 'night', wet = R.time === 'rain' && R.set !== 'card', L = own.filter(([n]) => !(night || wet) || !HUSHED.includes(n)).map(([n, g]) => ({ n, g: wet && out ? g * .5 : g, set: R.set, night }));
+  if (night && R.set !== 'card' && R.set !== 'bus') L.push({ n: 'crickets', g: out ? 1 : .45, set: R.set, night });
+  if (wet) L.push({ n: out ? 'rain' : R.set === 'tinRoom' ? 'rainTin' : 'rainIn', g: 1 }, { n: 'thunderFar', g: out ? 1 : .6 });
+  return L;
+}
+// one cue per sound for as long as it goes on, also over a change of place
+function ambience() {
+  const done = [], open = new Map(); let amb = null;
+  ROWS.forEach(R => { amb = R.fresh ? R.amb : R.amb ?? amb; const now = new Map(ambOf({ ...R, ambNow: amb }).map(x => [JSON.stringify(x), x]));
+    for (const k of [...open.keys()]) if (!now.has(k)) open.delete(k);
+    now.forEach((x, k) => { if (open.has(k)) open.get(k).d = R.end - open.get(k).t; else { const q = { ...x, t: R.s, d: R.end - R.s, bed: true }; open.set(k, q); done.push(q); } }); });
+  return done;
+}
 // everything the sound tool needs
-function soundCues() { const E = []; ROWS.forEach(R => { for (const f of R.sfx || []) E.push({ n: f.n, t: cue(R, f.on, 1), g: f.g || 1, d: f.d }); for (const b of [].concat(R.bubble || [])) E.push({ n: 'pop', t: cue(R, b.on, 1), g: .5 }); for (const o of R.people) if (o.enter || o.to != null || o.exit) E.push({ n: 'steps', t: cue(R, o.on, 1), d: Math.min(2.6, R.end - cue(R, o.on, 1)), g: .6, run: !!o.run }); if (R.fresh) { let e = R.end; for (let j = R.i + 1; ROWS[j] && !ROWS[j].fresh; j++) e = ROWS[j].end; const out = OUT.includes(R.set), am = R.amb || (R.time === 'rain' ? 'rain' : out && R.time === 'night' ? 'crickets' : ['street', 'station', 'bus'].includes(R.set) ? 'road' : R.set === 'river' ? 'water' : out ? 'birds' : null); if (am && am !== 'none') E.push({ n: am, t: R.s, d: e - R.s, bed: true, g: 1 }); } }); return { dur: DUR, cues: E, music: (STORY.music || [{ row: 1, mood: 'warm' }]).map(m => ({ t: ROWS[(m.row || 1) - 1].s, mood: m.mood })) }; }
+function soundCues() { const E = []; ROWS.forEach(R => { for (const f of R.sfx || []) E.push({ n: f.n, t: cue(R, f.on, 1), g: f.g || 1, d: f.d }); for (const b of [].concat(R.bubble || [])) E.push({ n: 'pop', t: cue(R, b.on, 1), g: .5 }); for (const o of R.people) if (o.enter || o.to != null || o.exit) E.push({ n: 'steps', t: cue(R, o.on, 1), d: Math.min(2.6, R.end - cue(R, o.on, 1)), g: .6, run: !!o.run }); }); E.push(...ambience()); return { dur: DUR, cues: E, ambGain: STORY.ambGain ?? 1, music: (STORY.music || [{ row: 1, mood: 'warm' }]).map(m => ({ t: ROWS[(m.row || 1) - 1].s, mood: m.mood })) }; }
 window.ready = (async () => { try { await Promise.race([Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 40px "Baloo Da 2"`, 'কখগ ১২৩ abc'))), new Promise(r => setTimeout(r, 9000))]); } catch (e) {} build(); return { dur: DUR, rows: ROWS.map(r => ({ s: r.s, end: r.end, say: r.say })), w: W, h: H, font: document.fonts.check('700 40px "Baloo Da 2"', 'ক') }; })();
 window.grab = (t, q = .92) => { frame(t); return cv.toDataURL('image/jpeg', q); };
 // thumbnail: one clean moment (no bubbles, no fade) with the story's big title on top. STORY.thumb = { row, at, t, sub, col }
