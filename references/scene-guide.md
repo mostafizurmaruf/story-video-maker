@@ -56,11 +56,14 @@ camera glides. Then write only what changes.
 Acts, moods and items stay on in the next rows of the same place until you change them.
 
 ### Cast
-`sex: 'm' | 'f'`, `age: toddler child teen adult old`. Everything else is filled in by the seed; set it yourself for the main people:
+`sex: 'm' | 'f'`, `age: toddler child teen adult old`.
+`vibe: 'village' | 'city'` chooses the whole look (clothes, colours, hair, shoes): village = lungi, gamcha, handloom saree, bare feet or sandals; city = jeans, rolled sleeves,
+kameez with jeans, handbag, sneakers. Set it per person, or `vibe` at the top of STORY for everybody. Left out, it is guessed from the clothes and the places, so set it when a city person visits a village. Everything else is filled in by the seed; set it yourself for the main people:
 `skin` (colour), `shape` (oval round square long heart chubby), `hair` (men: side short curly spiky middle bald; women: bun braid long bob pony),
-`hairCol`, `top` (shirt tee polo kurta coat vest; saree kameez frock), `topCol`, `trim`, `low` (pants lungi shorts salwar skirt), `lowCol`, `pattern` (stripe check dots),
+`hairCol`, `top` (shirt tee polo kurta coat vest; saree kameez frock), `topCol`, `trim`, `low` (pants jeans lungi shorts salwar skirt), `lowCol`, `pattern` (stripe check dots),
 `cover` (cap veil hijab helmet), `coverCol`, `beard` (true or a colour), `longBeard`, `moustache`, `stubble`, `glasses` (round square), `scarf`, `bindi`, `mole`, `belly: 12`,
-`build: 'thin' | 'big'`, `tall: 1.06`, `shoe`. The same person at two ages = two cast entries with the same `skin`, `shape`, `nose` and `brow`.
+`build: 'thin' | 'big'`, `tall: 1.06`, `shoe`.
+Small extras, also filled in by themselves: `gamcha` (colour), `bag` (colour), `nosepin`, `sleeves: 'half' | 'rolled'`, `shoe: 'bare'`, `iris` (eye colour), `print: 0 | 1 | 2` (star, smiley, bolt on a child's tee), `watch`, `earring: false`, `bangles: false`, `orna: false`, `ornaCol`, `blouse` (colour). The same person at two ages = two cast entries with the same `skin`, `shape`, `nose` and `brow`.
 
 ## Places (`set`)
 Outdoors: yard village field river street bazaar roof mosque graveyard school station. Indoors: room tinRoom kitchen mudKitchen hospital office classroom shop bus.
