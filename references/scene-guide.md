@@ -7,7 +7,7 @@ const STORY = {
   mark: '',                   // watermark text, only if the user gave one
   cast: { son: { sex: 'm', age: 'teen' }, mother: { sex: 'f', top: 'saree' } },
   music: [{ row: 1, mood: 'sad' }, { row: 18, mood: 'hope' }],
-  thumb: { row: 12, t: 'বড় লেখা|দ্বিতীয় লাইন' },   // the thumbnail: which row, and its title (see SKILL.md 6b)
+  thumb: { row: 12, t: 'বড় লেখা|দ্বিতীয় লাইন', sub: 'নিচে ছোট প্রশ্ন?' },   // the thumbnail: which row, and its title (see SKILL.md 6b)
   rows: [ { say: '...', set: 'room', people: [...], props: [...], cam: 'wide' }, ... ],
 };
 ```

@@ -80,8 +80,8 @@ function bubble(R, b, t, heads, cam) {
   L.forEach((s, i) => words(s, x, y + (i - (L.length - 1) / 2) * lh, size, INK)); c.restore(); if (b.t.length > 30) oops(R.i, `bubble "${b.t}" is long: keep 1-4 words`); if (L.length > 2) oops(R.i, `bubble "${b.t}" has more than 2 lines`);
 }
 const ctxOf = (R, t) => ({ ...(R.look || {}), time: R.time || 'day', seed: R.sd, key: R.key, scroll: R.scroll ? (t - ROWS[R.first].s) * (R.scroll === true ? 250 : R.scroll) : R.look?.scroll });
-function drawRow(R, t) {
-  const cam = camera(R, t), sh = (R.fx || []).filter(f => f.fx === 'shake').reduce((a, f) => { const q = t - cue(R, f.on); return a + (q > 0 && q < .45 ? (1 - q / .45) * (f.k || 14) : 0); }, 0), v = { l: cam.x - W / 2 / cam.z, r: cam.x + W / 2 / cam.z, t: cam.y - H / 2 / cam.z, b: cam.y + H / 2 / cam.z };
+function drawRow(R, t, cam0) {
+  const cam = cam0 || camera(R, t), sh = (R.fx || []).filter(f => f.fx === 'shake').reduce((a, f) => { const q = t - cue(R, f.on); return a + (q > 0 && q < .45 ? (1 - q / .45) * (f.k || 14) : 0); }, 0), v = { l: cam.x - W / 2 / cam.z, r: cam.x + W / 2 / cam.z, t: cam.y - H / 2 / cam.z, b: cam.y + H / 2 / cam.z };
   c.save(); c.translate(W / 2 + Math.sin(t * 71) * sh, H / 2 + Math.cos(t * 83) * sh); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); const pad = { l: v.l - 30, r: v.r + 30, t: v.t - 30, b: v.b + 30 }, q = ctxOf(R, t);
   if (!SETS[R.set]) { oops(R.i, `no set called "${R.set}"`); c.fillStyle = '#ccc'; c.fillRect(v.l, v.t, 5000, 5000); } else SETS[R.set](pad, q, t);
   const night = { night: 'rgba(26,24,88,.40)', evening: 'rgba(190,80,60,.13)', rain: 'rgba(60,80,110,.20)', morning: 'rgba(255,190,110,.10)' }[q.time], outdoors = OUT.includes(R.set) || R.outdoors; if (night && outdoors) { c.fillStyle = night; c.fillRect(pad.l, pad.t, pad.r - pad.l, pad.b - pad.t); } else if (q.time === 'night' && R.set !== 'card') { c.fillStyle = q.dark ? 'rgba(26,24,88,.42)' : 'rgba(26,24,88,.16)'; c.fillRect(pad.l, pad.t, pad.r - pad.l, pad.b - pad.t); }
@@ -140,17 +140,21 @@ window.thumb = (o = {}) => {
   const T = { ...(STORY.thumb || {}), ...o }, busy = r => r.people.length * 2 + (r.by ? 1 : 0) + (r.set === 'card' ? -9 : 0);
   const R = T.row ? ROWS[T.row - 1] : ROWS.slice(1, -1).reduce((a, r) => busy(r) > busy(a) ? r : a, ROWS[Math.floor(ROWS.length / 3)] || ROWS[0]);
   if (!R) throw new Error(`there is no row ${T.row}`);
-  const t = R.s + (R.end - R.s) * (T.at ?? .8); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; drawRow(R, t);
-  const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .45, W / 2, H / 2, Math.hypot(W, H) * .56); v.addColorStop(0, 'rgba(43,33,69,0)'); v.addColorStop(1, 'rgba(43,33,69,.28)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
-  if (T.t) {
-    let size = WIDE ? 150 : 140, L; const max = W - (WIDE ? 160 : 110), parts = String(T.t).split('|').map(x => x.trim()); for (; size > 60; size -= 6) { L = parts.flatMap(x => wrapText(x, max, size)); if (L.length <= (WIDE ? 2 : 3)) break; }
-    const lh = size * 1.12, sub = T.sub ? size * .42 : 0, h = L.length * lh + (sub ? sub * 1.6 : 0), mid = WIDE ? H - 70 - h / 2 : 230 + h / 2, top = !WIDE; // 9:16: title in the sky above the people
-    const a = top ? 0 : mid - h / 2 - 180, z = top ? mid + h / 2 + 200 : H, g = c.createLinearGradient(0, a, 0, z), d = top ? [1, 0] : [0, 1]; g.addColorStop(d[0], 'rgba(24,18,48,0)'); g.addColorStop(.5, 'rgba(24,18,48,.55)'); g.addColorStop(d[1], 'rgba(24,18,48,.78)'); c.fillStyle = g; c.fillRect(0, a, W, z - a);
-    const line = (s, y, sz, fill) => { c.font = `700 ${sz}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = sz * .16; c.strokeStyle = INK; c.strokeText(s, W / 2, y); c.fillStyle = fill; c.fillText(s, W / 2, y); };
-    L.forEach((s, i) => line(s, mid - h / 2 + lh * (i + .5), size, i === 0 ? (T.col || '#ffd23f') : '#ffffff'));
-    if (sub) line(T.sub, mid + h / 2 - sub * .6, sub, '#ffffff');
+  const t = R.s + (R.end - R.s) * (T.at ?? .8), clean = () => { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }; clean();
+  // layout first: Facebook crops a 9:16 cover to its middle (4:5), so all words stay between SAFE[0] and SAFE[1]. No dark shade anywhere: a thick outline keeps the title readable
+  const SAFE = WIDE ? [50, H - 50] : [345, H - 345], max = W - (WIDE ? 160 : 120); let size = WIDE ? 150 : 136, L = [], sub = T.sub ? (WIDE ? 62 : 66) : 0, S = [];
+  if (T.t) for (const parts = String(T.t).split('|').map(x => x.trim()); ; size -= 6) { L = parts.flatMap(x => wrapText(x, max, size)); if (size <= 60 || (L.length <= (WIDE ? 2 : 3) && L.every(x => c.measureText(x).width <= max))) break; }
+  if (sub) for (; ; sub -= 4) { S = wrapText(String(T.sub), max - 70, sub); if (sub <= 38 || S.length <= (WIDE ? 1 : 2)) break; }
+  const lh = size * 1.16, h = L.length * lh, sh = sub ? S.length * sub * 1.25 + 34 : 0, subTop = SAFE[1] - sh, top = WIDE ? subTop - (sub ? 22 : 0) - h : SAFE[0];
+  let cam = camera(R, t); const { heads } = drawRow(R, t, cam);
+  if (!WIDE && L.length && heads.length) {   // 9:16: people stand between the title and the question
+    const px = y => (y - cam.y) * cam.z + H / 2, feet = px(Math.max(...peopleAt(R, t).map(o => o.y || 0))) + 12, head = Math.min(...heads.map(q => q.top)), y0 = top + h + 34, y1 = sub ? subTop - 26 : SAFE[1] + 60, k = Math.min(1, (y1 - y0) / (feet - head)), z = cam.z * k;
+    const want = clamp(feet, y0 + (feet - head) * k, y1), world = cam.y + (feet - H / 2) / cam.z; cam = { ...cam, z, y: world - (want - H / 2) / z }; clean(); drawRow(R, t, cam);
   }
-  if (STORY.mark) { c.save(); c.globalAlpha = .8; words(STORY.mark, W - 40, WIDE ? 50 : 140, WIDE ? 34 : 38, '#ffffff', 600, 'right'); c.restore(); }
+  const line = (s, y, sz, fill) => { c.font = `700 ${sz}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = sz * .2; c.strokeStyle = INK; c.strokeText(s, W / 2, y); c.fillStyle = fill; c.fillText(s, W / 2, y); };
+  L.forEach((s, i) => line(s, top + lh * (i + .5), size, i === 0 ? (T.col || '#ffd23f') : '#ffffff'));
+  if (sub) { c.font = `700 ${sub}px ${FONT}`; const w = Math.max(...S.map(x => c.measureText(x).width)) + 80; box(W / 2 - w / 2, subTop, w, sh, 30, T.subCol || '#fff6df', 6, INK); S.forEach((s, i) => words(s, W / 2, subTop + sh / 2 + (i - (S.length - 1) / 2) * sub * 1.25, sub, INK)); }
+  if (STORY.mark) { c.save(); c.globalAlpha = .8; words(STORY.mark, W - 40, WIDE ? 50 : 300, WIDE ? 34 : 38, '#ffffff', 600, 'right'); c.restore(); }
   const k = document.createElement('canvas'); k.width = WIDE ? 1280 : W; k.height = WIDE ? 720 : H; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, k.width, k.height);
   return { row: R.i + 1, src: k.toDataURL('image/jpeg', .93) };
 };

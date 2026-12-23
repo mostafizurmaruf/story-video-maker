@@ -78,7 +78,10 @@ It draws one clean moment of the story (no bubbles) with a big title on it. Befo
 - `row`: the strongest moment, where the main people show the story's feeling (shock, tears, a meeting). Left out = the row
   with the most people. `at: .5` picks a moment inside the row (0 = start, 1 = end, default .8).
 - `t`: 2–7 words in the story's language that make people want to watch, taken from the story itself. Do not give away the
-  ending. `|` breaks the line. Optional `sub` (a small second line) and `col` (colour of the first line).
+  ending. `|` breaks the line. Optional `col` (colour of the first line).
+- `sub`: a short question that makes people curious, on a light plate at the bottom: `sub: 'বুড়ো মানুষটা কে ছিল?'`. Add one whenever the
+  story leaves a natural question; do not answer it in `t`. Leave it out if there is none.
+- In 9:16 all words stay inside the middle part that Facebook keeps when it crops, with the people between title and question. No dark shade.
 - `--row` and `--title` on the command try other choices without editing `story.js`.
 
 **Look at the picture yourself**: faces visible, title not covering a face, words readable small. Fix and run again.
