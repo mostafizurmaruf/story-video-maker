@@ -23,7 +23,8 @@ Check these on the boards before rendering.
 
 **Frame**
 - Whole bodies: no cut feet, no half person at the edge. Nobody covers another person's face.
-- Houses, doors, trees and vehicles are bigger than people. Do not shrink them with `s` below 1 unless they are far away.
+- Heights follow real life: person < door < tin or mud home and trees < one-storey brick home < two-storey home < street buildings. Nobody's head reaches above a door or a roof.
+- Houses, doors, trees and vehicles are bigger than people. Do not shrink them with `s` below 1 unless they are far away, and do not make people bigger with `s`.
 - Keep people 200 or more apart when both are to be read clearly.
 - Camera: closer on the speaker, wide when several people matter or somebody moves. No jumps inside a place.
 - `shake` and `flash` only for a real impact. A few in the whole video.

@@ -101,11 +101,11 @@ function frameOf(R, t) {
   const span = o => { const s = sc(o), h = (o.pose === 'lie' ? 265 : o.pose === 'sit' ? 118 : o.item === 'umbrella' ? 235 : 108) * s, e = R.people.find(p => p.who === o.who), xs = e.to != null && !want ? [e.x || 0, e.to] : [o.x]; return [Math.min(...xs) - h, Math.max(...xs) + h]; };
   let pick_ = want ? L.filter(o => want.includes(o.who)) : L, l = -230, r = 230, base = 0, top = -500;
   if (pick_.length) { l = Math.min(...pick_.map(o => span(o)[0])); r = Math.max(...pick_.map(o => span(o)[1])); base = Math.max(...pick_.map(o => o.y || 0)); top = Math.min(...pick_.map(o => headY(o) - 75 * sc(o))); }
-  if (obj.fit) { l = Math.min(l, obj.fit[0]); r = Math.max(r, obj.fit[1]); } const card = R.set === 'card';
-  const zmax = WIDE ? (want ? 1.5 : 1.22) : (want ? 1.92 : 1.5), zmin = WIDE ? .6 : .74, fill = WIDE ? .78 : .9, calc = () => clamp(W * fill / (r - l), zmin, zmax); let z = calc();
+  if (obj.fit) { l = Math.min(l, obj.fit[0]); r = Math.max(r, obj.fit[1]); } const card = R.set === 'card', open = !want && OUT.includes(R.set) && obj.x == null;   // outside, a wide picture steps back so that homes and trees are seen to be bigger than people
+  const zmax = open ? (WIDE ? .9 : 1.1) : WIDE ? (want ? 1.5 : 1.22) : (want ? 1.92 : 1.5), zmin = WIDE ? .6 : .74, fill = WIDE ? .78 : .9, calc = () => clamp(W * fill / (r - l), zmin, zmax); let z = calc();
   for (let n = 0; n < 4 && want; n++) { const cx = (l + r) / 2, hw = W / 2 / z; let ch = false; for (const o of L) { const [a, b] = span(o); if (b > cx - hw && a < cx + hw && (a < cx - hw + 6 || b > cx + hw - 6)) { const nl = Math.min(l, a), nr = Math.max(r, b); if (nl < l - 1 || nr > r + 1) { l = nl; r = nr; ch = true; } } } if (!ch) break; z = calc(); }
   if (card && !L.length) { z = WIDE ? 1.15 : 1.35; return { x: obj.x || 0, y: obj.y ?? -300, z: z * (obj.z || 1) }; }
-  z *= obj.z || 1; z = Math.min(z, (H * (WIDE ? .8 : .72)) / Math.max(160, base - top + 60)); const x = obj.x ?? (l + r) / 2, hgt = (base - top) * z, feet = WIDE ? Math.min(H * .9, H * .58 + hgt / 2) : Math.min(H * .84, H * .57 + hgt / 2);
+  z *= obj.z || 1; z = Math.min(z, (H * (WIDE ? .8 : .72)) / Math.max(160, base - top + 60)); const x = obj.x ?? (l + r) / 2, hgt = (base - top) * z, feet = open && WIDE ? H * .86 : WIDE ? Math.min(H * .9, H * .58 + hgt / 2) : Math.min(H * .84, H * .57 + hgt / 2);
   return { x, y: obj.y ?? base - (feet - H / 2) / z, z };
 }
 function camera(R, t) {

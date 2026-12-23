@@ -80,7 +80,7 @@ position, `curtain: false`, `door: false`. Night room with the light off: `look:
   On furniture: write the small thing at the same `x` and leave out `y`: `{ p: 'table', x: 120 }, { p: 'cup', x: 90 }`. Its height, edge and order are worked out, also on a table that moves.
   Bags and boxes stay on the floor unless `y` is above it; on a stool, bed or shelf give a rough `y` (for example `-100`) and it settles on top. Counters of `kitchen`, `shop` and `bazaar` work too (`y: -260`).
   Nothing may hang in the air: `check` names every such thing. `float: true` only for what really flies (a falling cup, a kite).
-- outside: tree palm bush pole grave well cow hen cat
+- outside: tree palm bush pole grave well cow hen cat. `tree`, `palm` and `pole` are already twice a person or more at `s: 1`; `h` changes the height (tree 560 = trunk, palm 1000, pole 1150)
 - vehicles: cycle rickshaw cng car bus boat. `in: ['a', 'b']` seats people in the windows of cng, car and bus. `enter`, `to` or `roll: 5` turns the wheels.
 - for `card`: money coin letter envelope phoneBig heart (`broken`) moon ring pill cross tick. Good size: `y: -200, s: 2`.
   `phoneBig`: `title`, `msgs: [{ t: 'কই তুমি?', at: 'word' }, { t: 'আসতেছি', me: true, at: 'word' }]`.
@@ -113,5 +113,7 @@ ITEMS.kite = (o, t) => poly([[0, -70], [40, -20], [0, 40], [-40, -20]], '#e0566a
 ```
 `v` = visible area (`v.l v.r v.t v.b`), always paint all of it because 16:9 is wider. `q` = look, time and seed. Helpers are in `engine/draw.js`
 (`box oval poly stroke curve shape at glow words light dark mix`) and at the top of `engine/sets.js` (`sky hills floor wall tiles rep windowAt doorAt house`). Wall and ground line is `-HZ`.
+**Heights** (a grown person is 500): door 560, tin or mud home about 930, tree about 980, brick home about 1000, palm 1100, two-storey home about 1500, street building 1200-2600.
+Keep this order in your own drawings; `SIZE` in `engine/sets.js` has the numbers (`doorAt(x, 210, SIZE.door, col)`).
 If your place has a painted table or counter, name its height so things can stand on it: `SURFACES.bakery = [-240];`.
 Set `outdoors: true` in a row that uses your own outdoor set.
