@@ -131,9 +131,21 @@ function ambience() {
     now.forEach((x, k) => { if (open.has(k)) open.get(k).d = R.end - open.get(k).t; else { const q = { ...x, t: R.s, d: R.end - R.s, bed: true }; open.set(k, q); done.push(q); } }); });
   return done;
 }
+// music by itself: each row votes with the moods of its people and its strongest words, and a change has to be worth it, so the music turns only with the story
+const FEEL = { sad: 'sad', cry: 'sad', tired: 'sad', scared: 'tense', shock: 'tense', angry: 'tense', worried: 'tense', stern: 'tense', happy: 'happy', laugh: 'happy', proud: 'hope', shy: 'warm', calm: 'warm', asleep: 'warm' };
+const FEEL_WORDS = [['sad', /কাঁদ|কান্না|মারা গে|মৃত্যু|দুঃখ|কষ্ট|চোখের পানি|একা|হারি/], ['tense', /ভয়|হঠাৎ|চিৎকার|বিপদ|রাগ|পুলিশ|অন্ধকার/], ['happy', /হাসি|হেসে|খুশি|আনন্দ|মজা|বিয়ে/], ['hope', /স্বপ্ন|নতুন|দোয়া|ক্ষমা|ফিরে পে|সফল/]].map(([m, re]) => [m, new RegExp(re.source.normalize('NFC'))]);
+function autoMusic() {
+  const M = ['sad', 'tense', 'happy', 'hope', 'warm'];
+  const votes = ROWS.map(R => { const v = { sad: 0, tense: 0, happy: 0, hope: 0, warm: .25 }; let n = 0;
+    for (const o of R.people) { const w = o.who === R.by ? 2 : 1, L = [o, ...(o.then || [])].filter((q, i) => !i || q.mood); for (const q of L) { let f = FEEL[q.mood || 'calm'] || 'warm', k = w / L.length * (f === 'warm' ? .4 : 1); if ((o.tears || q.tears) && f === 'happy') f = 'hope'; else if (o.tears || q.tears) f = 'sad'; if (f === 'hope') v.happy += k * .4; if (q.mood === 'worried') v.sad += k * .5; v[f] += k; } n += w; }
+    for (const m of M) v[m] /= Math.max(1, n); for (const [m, re] of FEEL_WORDS) if (re.test(String(R.say).normalize('NFC'))) v[m] += .4; for (const m of M) v[m] *= R.end - R.s; return v; });
+  let best = M.map(m => ({ v: votes[0][m], path: [m] }));
+  for (let i = 1; i < ROWS.length; i++) best = M.map(m => { const from = best.map(b => ({ v: b.v - (b.path[b.path.length - 1] === m ? 0 : ROWS[i].fresh ? 1.6 : 3), path: b.path })).reduce((a, b) => b.v > a.v ? b : a); return { v: from.v + votes[i][m], path: [...from.path, m] }; });
+  const P = best.reduce((a, b) => b.v > a.v ? b : a).path; return P.map((mood, i) => ({ row: i + 1, mood })).filter((q, i) => !i || q.mood !== P[i - 1]);
+}
 // everything the sound tool needs
-function soundCues() { const E = []; ROWS.forEach(R => { for (const f of R.sfx || []) E.push({ n: f.n, t: cue(R, f.on, 1), g: f.g || 1, d: f.d }); for (const b of [].concat(R.bubble || [])) E.push({ n: 'pop', t: cue(R, b.on, 1), g: .5 }); for (const o of R.people) if (o.enter || o.to != null || o.exit) E.push({ n: 'steps', t: cue(R, o.on, 1), d: Math.min(2.6, R.end - cue(R, o.on, 1)), g: .6, run: !!o.run }); }); E.push(...ambience()); return { dur: DUR, cues: E, ambGain: STORY.ambGain ?? 1, music: (STORY.music || [{ row: 1, mood: 'warm' }]).map(m => ({ t: ROWS[(m.row || 1) - 1].s, mood: m.mood })) }; }
-window.ready = (async () => { try { await Promise.race([Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 40px "Baloo Da 2"`, 'কখগ ১২৩ abc'))), new Promise(r => setTimeout(r, 9000))]); } catch (e) {} build(); return { dur: DUR, rows: ROWS.map(r => ({ s: r.s, end: r.end, say: r.say })), w: W, h: H, font: document.fonts.check('700 40px "Baloo Da 2"', 'ক') }; })();
+function soundCues() { const E = []; ROWS.forEach(R => { for (const f of R.sfx || []) E.push({ n: f.n, t: cue(R, f.on, 1), g: f.g || 1, d: f.d }); for (const b of [].concat(R.bubble || [])) E.push({ n: 'pop', t: cue(R, b.on, 1), g: .5 }); for (const o of R.people) if (o.enter || o.to != null || o.exit) E.push({ n: 'steps', t: cue(R, o.on, 1), d: Math.min(2.6, R.end - cue(R, o.on, 1)), g: .6, run: !!o.run }); }); E.push(...ambience()); return { dur: DUR, cues: E, ambGain: STORY.ambGain ?? 1, seed: STORY.seed || 1, music: (Array.isArray(STORY.music) ? STORY.music : autoMusic()).map(m => ({ t: ROWS[(m.row || 1) - 1].s, mood: m.mood })) }; }
+window.ready = (async () => { try { await Promise.race([Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 40px "Baloo Da 2"`, 'কখগ ১২৩ abc'))), new Promise(r => setTimeout(r, 9000))]); } catch (e) {} build(); return { dur: DUR, rows: ROWS.map(r => ({ s: r.s, end: r.end, say: r.say })), w: W, h: H, vibe: `${vibeOf({})} look${VIBES[STORY.vibe] ? '' : ' (read from the story)'}`, font: document.fonts.check('700 40px "Baloo Da 2"', 'ক') }; })();
 window.grab = (t, q = .92) => { frame(t); return cv.toDataURL('image/jpeg', q); };
 // thumbnail: one clean moment (no bubbles, no fade) with the story's big title on top. STORY.thumb = { row, at, t, sub, col }
 window.thumb = (o = {}) => {

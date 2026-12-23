@@ -6,17 +6,22 @@ const TOPS_M = ['shirt', 'tee', 'polo', 'kurta'], TOPS_F = ['saree', 'kameez'];
 const CLOTH = ['#3f8fb5', '#e07a5f', '#5aa469', '#f2b134', '#8e6bbf', '#d1567a', '#2f6f73', '#c9683a', '#6a8bd6', '#b7c65a', '#e89ab0', '#50618f'];
 const LOWER = ['#4a5578', '#6b5a4e', '#3d5a5c', '#7b6b8f', '#8a7a5a', '#39435c'];
 const HAIR_M = ['side', 'short', 'curly', 'spiky', 'middle'], HAIR_F = ['bun', 'braid', 'long', 'bob', 'pony'];
-// Village and city people dress differently. vibe: 'village' | 'city' on the person, or STORY.vibe for all; left out = guessed from the clothes, then from the places
+// Village and city people dress differently. STORY.vibe: 'village' | 'city' is for the whole story
 const VIBES = {
   village: { skins: ['#d9a273', '#c98d5e', '#b97c50', '#a56c45'], men: ['shirt', 'kurta', 'shirt', 'vest'], women: ['saree'], low: ['lungi', 'lungi', 'pants'], hairM: ['side', 'short', 'curly'], hairF: ['bun', 'braid'], cloth: ['#5c8a76', '#b4654b', '#c2933f', '#7b8c50', '#4f7d99', '#9a5a6c', '#cdb48a'], saree: ['#a93a44', '#2f7a5c', '#40639c', '#c2762f', '#7c4275', '#b98a2f'], trim: ['#f0cf72', '#f3ead2', '#c63f3f'], lower: ['#4d6787', '#7a4a50', '#4c7462', '#75654e'] },
   city: { skins: ['#f0c9a2', '#e6b88c', '#d5a077', '#bd8459'], men: ['shirt', 'polo', 'tee', 'shirt'], women: ['kameez'], low: ['jeans', 'jeans', 'pants'], hairM: ['side', 'short', 'middle'], hairF: ['long', 'bob', 'pony'], cloth: ['#41658f', '#e6e0d4', '#33777a', '#c9635f', '#75889c', '#8fb5cc', '#54607c', '#b98ba8'], saree: ['#33777a', '#9a4668', '#54608c'], trim: ['#f3ead2', '#ffffff', '#e8c9a0'], lower: ['#46618a', '#3a4c6c', '#5a6472', '#7f7564'] },
 };
 const RURAL = ['yard', 'village', 'field', 'river', 'mudKitchen', 'tinRoom'], URBAN = ['street', 'office', 'bus', 'shop', 'roof', 'hospital', 'kitchen', 'station'];
-function vibeOf(d) {
-  if (VIBES[d.vibe]) return d.vibe; if (VIBES[STORY.vibe]) return STORY.vibe;
-  if (d.low === 'lungi' || d.top === 'vest' || d.gamcha || d.cover === 'veil') return 'village'; if (['coat', 'polo'].includes(d.top) || d.low === 'jeans' || d.bag) return 'city';
-  const n = L => STORY.rows.filter(r => L.includes(r.set)).length; return n(RURAL) >= n(URBAN) ? 'village' : 'city';
+const RURAL_WORDS = /গ্রাম|গাঁ[য়ে ]|গাঁও|ক্ষেত|খেত|ধান|কৃষক|চাষ|পুকুর|মাঠ|নৌকা|মাঝি|উঠান|উঠোন|কুঁড়ে|গরু|মাতব্বর|চেয়ারম্যান|হাটে|village|farm|field|paddy/gi, URBAN_WORDS = /শহর|ঢাকা|চট্টগ্রাম|অফিস|ফ্ল্যাট|অ্যাপার্টমেন্ট|গার্মেন্টস|লিফট|বস |ম্যানেজার|কোম্পানি|ভার্সিটি|বিশ্ববিদ্যালয়|রেস্টুরেন্ট|শপিং|ট্রাফিক|city|office|apartment|company/gi;
+// one look for the whole story: what the user asked for (STORY.vibe), otherwise read from its words, places and clothes
+let storyVibe = null;
+function guessVibe() {
+  const text = STORY.rows.map(r => r.say || '').join(' ').normalize('NFC'), hits = re => (text.match(new RegExp(re.source.normalize('NFC'), 'gi')) || []).length, n = L => STORY.rows.filter(r => L.includes(r.set)).length, C = Object.values(STORY.cast), home = STORY.rows.map(r => (r.look || {}).home);
+  const v = 1.5 * hits(RURAL_WORDS) + n(RURAL) + home.filter(h => ['tin', 'mud'].includes(h)).length + C.filter(d => d.low === 'lungi' || d.top === 'vest' || d.gamcha || d.cover === 'veil').length;
+  const u = 1.5 * hits(URBAN_WORDS) + n(URBAN) + home.filter(h => ['flat', 'villa'].includes(h)).length + C.filter(d => ['coat', 'polo'].includes(d.top) || d.low === 'jeans' || d.bag).length;
+  return v >= u ? 'village' : 'city';
 }
+const vibeOf = d => VIBES[d.vibe] ? d.vibe : (storyVibe = storyVibe || (VIBES[STORY.vibe] ? STORY.vibe : guessVibe()));
 // Fill in everything the story did not say, so two people never come out alike. d = {sex:'m'|'f', age, ...anything below}
 function makePerson(name, d = {}, seed = 1) {
   const k = strSeed(name) + seed * 13, f = d.sex === 'f', old = d.age === 'old', kid = d.age === 'child' || d.age === 'toddler', vibe = vibeOf(d), V = VIBES[vibe], rural = vibe === 'village', grown = !kid && d.age !== 'teen';

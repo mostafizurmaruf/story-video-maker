@@ -42,6 +42,8 @@ Read `references/scene-guide.md` (how to write `story.js`) and `references/visua
 **before** writing. `example/story.js` is a small finished story.
 
 - Read the whole script. List the people (age, job, means), the places and the turning points.
+- Village or city look: if the user named one, write it as `vibe: 'village'` or `vibe: 'city'` at the top of STORY. If not, do not ask: leave it
+  out and it is read from the story. `check` prints which one was chosen; if that does not fit the story, write the right one.
 - Design a cast that belongs to this story only: different face shape, skin, hair, clothes and colours for everybody.
 - Keep every word of the script in the `say` fields, in order, unchanged. One row = one sentence or one clause, about 2–6 s.
 - Every row shows what its words say. If the story needs a place or thing that does not exist yet, draw it in `extra.js`.
@@ -66,6 +68,9 @@ make the whole video without asking.
     python3 <skill>/tools/video.py sound  <folder>
     python3 <skill>/tools/video.py render <folder>
     python3 <skill>/tools/video.py verify <folder>
+
+`sound` prints the music it chose, for example `0 s sad, 19 s happy`. Compare it with the feeling of the story: sad parts sad, happy parts happy.
+If a turn is wrong or missing, write `music` in `story.js` yourself (see the scene guide) and run `sound` again.
 
 Run `render` in the background: it can take longer than the video itself. Look at the sheet `verify` makes. Then make the
 thumbnail (step 6b) and give the user `out/video_tall.mp4` (1080×1920) together with `out/thumb_tall.jpg`.

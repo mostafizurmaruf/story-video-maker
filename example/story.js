@@ -7,7 +7,7 @@ const STORY = {
     oldman: { sex: 'm', age: 'old', top: 'kurta', topCol: '#8a9a6a', cover: 'cap', beard: '#e6e3ea', shape: 'long', skin: '#bf8357' },
     mother: { sex: 'f', top: 'saree', topCol: '#d1567a', trim: '#f2b134', hair: 'bun', shape: 'heart', skin: '#e8b98c' },
   },
-  music: [{ row: 1, mood: 'sad' }, { row: 7, mood: 'warm' }, { row: 11, mood: 'hope' }],
+  music: 'auto',
   rows: [
     { say: 'বৃষ্টির মধ্যে একটা ছেলে স্কুলের সামনে দাঁড়িয়ে ছিল।', set: 'school', time: 'rain', place: 'school', cam: 'wide', people: [{ who: 'boy', x: -90, face: 1, mood: 'sad', act: 'fold', lookAt: [.4, -.6] }] },
     { say: 'তার কাছে কোনো ছাতা ছিল না।', cam: { on: 'boy', z: 1.1 }, people: [{ who: 'boy', mood: 'worried' }], bubble: { who: 'boy', t: 'ছাতা নাই!', on: 'ছাতা', think: true } },

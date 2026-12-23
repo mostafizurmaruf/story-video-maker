@@ -79,7 +79,7 @@ def new(a):
         rows = ',\n'.join(f"    {{ say: {json.dumps(x, ensure_ascii=False)} }}" for x in s)
     else:
         rows = "    { say: '' }"
-    (proj / 'story.js').write_text("const STORY = {\n  lang: 'bn',\n  seed: " + str(random.randint(2, 9999)) + ",       // another number = other faces, houses and colours\n  mark: '',         // the user's own page name, only if they gave one\n  cast: {},\n  music: [{ row: 1, mood: 'warm' }],\n  rows: [\n" + rows + "\n  ],\n};\n", encoding='utf8')
+    (proj / 'story.js').write_text("const STORY = {\n  lang: 'bn',\n  seed: " + str(random.randint(2, 9999)) + ",       // another number = other faces, houses and colours\n  mark: '',         // the user's own page name, only if they gave one\n  cast: {},\n  music: 'auto',    // follows the feelings of the people; or choose yourself: [{ row: 1, mood: 'sad' }, ...]\n  rows: [\n" + rows + "\n  ],\n};\n", encoding='utf8')
     (proj / 'extra.js').write_text("// extra.js - drawings made only for this story: SETS.myPlace = (v, q, t) => {...}; PROPS.myThing = (o, t) => {...}; ITEMS.myThing = (o, t) => {...};\n", encoding='utf8')
     (proj / 'timing.js').write_text('window.TIMING = null;\n')
     print(f'made {proj}. Next: write the scenes in story.js')

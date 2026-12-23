@@ -1,6 +1,7 @@
 """Background music and small sound effects, made from scratch with numpy, then mixed under the voice."""
 import pathlib, subprocess
 import numpy as np
+import score
 
 SR = 44100
 R = np.random.default_rng(5)
@@ -93,41 +94,6 @@ def fx(name, d=None, run=False):
     if name == 'thunder':
         return fade(smooth(R.normal(size=int(2.6 * SR)), 260) * 18 * np.exp(-1.5 * tt(2.6)), .03, .6)
     return None
-
-
-CHORDS = {'warm': ([[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]], 84), 'happy': ([[62, 66, 69], [67, 71, 74], [64, 67, 71], [69, 73, 76]], 108),
-          'sad': ([[57, 60, 64], [53, 57, 60], [60, 64, 67], [52, 55, 59]], 66), 'tense': ([[50, 53, 57], [50, 53, 58], [48, 52, 55], [49, 52, 55]], 76), 'hope': ([[55, 59, 62], [62, 66, 69], [64, 67, 71], [60, 64, 67]], 78)}
-
-
-def music(mood, d):
-    ch, bpm = CHORDS.get(mood, CHORDS['warm'])
-    beat = 60 / bpm
-    out = np.zeros(int((d + 4) * SR))
-
-    def put(x, s):
-        a = int(s * SR)
-        x = x[:max(0, len(out) - a)]
-        out[a:a + len(x)] += x
-    bar, n = beat * 4, 0
-    pat = {'happy': [0, 2, 1, 2, 0, 2, 1, 2], 'tense': [0, 0, 1, 0, 2, 0, 1, 0]}.get(mood, [0, 1, 2, 1, 2, 1, 0, 1])
-    while n * bar < d:
-        c = ch[n % 4]
-        L = bar + 1
-        t = tt(L)
-        env = np.minimum(1, t / .9) * np.minimum(1, (L - t) / 1)
-        put(sum(np.sin(2 * np.pi * hz(m) * t + np.sin(t * 4.2 + m) * .06) + .4 * np.sin(2 * np.pi * hz(m) * 1.003 * t) for m in c) * env * .05, n * bar)
-        put(np.sin(2 * np.pi * hz(c[0] - 24) * t) * env * .1, n * bar)
-        for k, q in enumerate(pat):  # soft plucks
-            if R.random() < (.95 if mood == 'happy' else .78):
-                put(tone(hz(c[q] + 12), 1.5, 3.4, (1, .28, .12, .05)) * R.uniform(.06, .1), n * bar + k * beat / 2 + R.uniform(0, .012))
-        if n % 2 and mood != 'tense':
-            put(tone(hz(c[n % 3] + 24), 1.8, 2.6, (1, .2)) * .05, n * bar + beat * R.choice([1, 2, 3]))
-        n += 1
-    wet = out.copy()
-    for dl, g in ((.19, .3), (.31, .22), (.47, .15)):
-        k = int(dl * SR)
-        wet[k:] += out[:-k] * g
-    return wet[:int(d * SR)]
 
 
 # ---------- background sound of the places: stereo, each made of several layers
@@ -447,21 +413,23 @@ def build(voice, cues, out, music_gain=1.0, own_music=None):
     act = np.abs(v) > .02
     ref = np.sqrt(np.mean(v[act] ** 2)) if act.any() else .1
     v *= VOICE / max(ref, 1e-4)
-    m = np.zeros(N)
+    m = np.zeros((2, N))
     if own_music:
         x = decode(own_music)
         x = np.tile(x, N // max(1, len(x)) + 1)[:N]
-        m = x / (np.std(x) + 1e-9) * .042
+        m = np.stack([x, x]) / (np.std(x) + 1e-9) * .042
     else:
         parts = cues['music']
         for i, p in enumerate(parts):
             a, b = p['t'], parts[i + 1]['t'] if i + 1 < len(parts) else d
             if p['mood'] in (None, 'none', 'off') or b - a < .5:
                 continue
-            x = fade(music(p['mood'], min(b + 1.2, d) - a), .8, 1.2)
+            x = score.music(p['mood'], min(b + 1.2, d) - a, cues.get('seed', 1))
+            x = np.stack([fade(y, .8, 1.2) for y in x])
             s = int(a * SR)
-            x = x[:N - s]
-            m[s:s + len(x)] += x / (np.std(x) + 1e-9) * .042
+            x = x[:, :N - s]
+            m[:, s:s + x.shape[1]] += x * .042
+        print('music:', ', '.join(f"{p['t']:.0f} s {p['mood']}" for p in parts))
     n = int(.12 * SR)  # duck the music while the voice speaks
     k = np.sqrt(np.convolve(v[::100] ** 2, np.ones(n // 100) / (n // 100), 'same'))
     k = np.clip(k / .09, 0, 1)

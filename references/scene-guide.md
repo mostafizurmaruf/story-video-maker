@@ -4,9 +4,10 @@
 const STORY = {
   lang: 'bn',                 // language of the voice
   seed: 4127,                 // another number = other faces, houses, wall colours
+  vibe: 'village',            // or 'city': the look of all people. Left out = read from the story
   mark: '',                   // watermark text, only if the user gave one
   cast: { son: { sex: 'm', age: 'teen' }, mother: { sex: 'f', top: 'saree' } },
-  music: [{ row: 1, mood: 'sad' }, { row: 18, mood: 'hope' }],
+  music: 'auto',              // follows the people's moods, or your own turns: [{ row: 1, mood: 'sad' }, { row: 18, mood: 'hope' }]
   thumb: { row: 12, t: 'বড় লেখা|দ্বিতীয় লাইন', sub: 'নিচে ছোট প্রশ্ন?' },   // the thumbnail: which row, and its title (see SKILL.md 6b)
   rows: [ { say: '...', set: 'room', people: [...], props: [...], cam: 'wide' }, ... ],
 };
@@ -57,8 +58,9 @@ Acts, moods and items stay on in the next rows of the same place until you chang
 
 ### Cast
 `sex: 'm' | 'f'`, `age: toddler child teen adult old`.
-`vibe: 'village' | 'city'` chooses the whole look (clothes, colours, hair, shoes): village = lungi, gamcha, handloom saree, bare feet or sandals; city = jeans, rolled sleeves,
-kameez with jeans, handbag, sneakers. Set it per person, or `vibe` at the top of STORY for everybody. Left out, it is guessed from the clothes and the places, so set it when a city person visits a village. Everything else is filled in by the seed; set it yourself for the main people:
+The look (clothes, colours, hair, shoes) is **one choice for the whole story**: `vibe: 'village'` or `'city'` at the top of STORY, beside `seed`. Village = lungi, gamcha, handloom
+saree, bare feet or sandals; city = jeans, rolled sleeves, kameez with jeans, handbag, sneakers. Left out, it is read from the story's words and places; `check` prints the result.
+Only when the story itself brings a city person into a village (or the other way round), give that one person their own `vibe`. Everything else is filled in by the seed; set it yourself for the main people:
 `skin` (colour), `shape` (oval round square long heart chubby), `hair` (men: side short curly spiky middle bald; women: bun braid long bob pony),
 `hairCol`, `top` (shirt tee polo kurta coat vest; saree kameez frock), `topCol`, `trim`, `low` (pants jeans lungi shorts salwar skirt), `lowCol`, `pattern` (stripe check dots),
 `cover` (cap veil hijab helmet), `coverCol`, `beard` (true or a colour), `longBeard`, `moustache`, `stubble`, `glasses` (round square), `scarf`, `bindi`, `mole`, `belly: 12`,
@@ -96,7 +98,9 @@ background of that place by day, `bazaar-night.mp3` at night; rain is still adde
 30-60 seconds is enough, it repeats without a gap, and the loudness is set by itself. An `amb` in the row wins over a place recording. Most useful for
 `bazaar`, `school` and `mosque`: crowds, children and the azan sound best when real. Use only sounds the user may publish. Run `sound` again after adding one.
 
-Music moods: warm happy sad tense hope none. `sound --music file.mp3` uses a track the user supplies.
+**Music** (`music`): `'auto'` listens to the `mood` of the people in the rows and changes only at real turns; `sound` prints what it chose. Set the turns yourself when it
+misses one. sad = slow piano, strings, flute; happy = dotara, dhol, bells; tense = drone, heartbeat; hope = climbing piano and strings; warm = soft guitar; none = silence.
+The `seed` of the story gives its own key, chords and tune, so two videos never share the same music. `sound --music file.mp3` uses a track the user supplies.
 
 ## extra.js: new drawings for this story
 ```js
