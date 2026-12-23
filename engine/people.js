@@ -34,12 +34,21 @@ function makePerson(name, d = {}, seed = 1) {
 }
 // Where the hands go for each action: [front hand, back hand] in body units, facing right. null = relaxed at the side.
 const ACTS = {
-  rest: t => [[60, -196 + Math.sin(t * 1.7) * 3], [-56, -196 + Math.sin(t * 1.7 + 1) * 3]], explain: t => [[112, -300 + Math.sin(t * 4.2) * 22], [-40, -262 + Math.sin(t * 3.4 + 2) * 16]],
+  rest: t => [[60, -196 + Math.sin(t * 1.7) * 3], [-56, -196 + Math.sin(t * 1.7 + 1) * 3]], explain: t => [[108 + Math.sin(t * 2.3) * 14, -296 + (Math.sin(t * 4.2) + Math.sin(t * 2.7 + 1)) * 13], [-36 + Math.sin(t * 1.9) * 8, -258 + (Math.sin(t * 3.4 + 2) + Math.sin(t * 2.1)) * 9]],
   point: () => [[168, -350], [-56, -196]], up: t => [[86, -500 + Math.sin(t * 3) * 6], [-56, -196]], ride: () => [[160, -222], [150, -224]], pull: () => [[90, -240], [82, -244]], umbrella: t => [[84, -336 + Math.sin(t * 3) * 3], [-56, -196]], wave: t => [[112 + Math.sin(t * 9) * 26, -478], [-56, -196]], hips: () => [[46, -236], [-52, -236]],
   phone: () => [[70, -414], [-56, -196]], text: () => [[62, -300], [22, -284]], hold: () => [[58, -268], [18, -262]], carry: () => [[96, -196], [-56, -196]], give: () => [[132, -300], [-56, -196]],
   think: () => [[34, -384], [8, -270]], shock: () => [[66, -392], [-52, -390]], cry: t => [[34 + Math.sin(t * 5) * 2, -430], [-8, -428]], wipe: t => [[30 + Math.sin(t * 4) * 5, -436], [-56, -196]], pray: () => [[50, -330], [34, -330]], fold: () => [[-18, -292], [52, -286]],
   heart: () => [[14, -318], [-56, -196]], eat: t => [[mixN(70, 26, (Math.sin(t * 3) + 1) / 2), mixN(-250, -400, (Math.sin(t * 3) + 1) / 2)], [-30, -230]], work: t => [[88, -262 + Math.sin(t * 11) * 6], [66, -256 + Math.sin(t * 11 + 2) * 6]], knock: t => [[112 + Math.max(0, Math.sin(t * 13)) * 16, -380], [-56, -196]], hug: () => [[112, -330], [96, -290]], push: () => [[138, -318], [126, -300]], reach: () => [[150, -240], [-40, -220]], back: () => [[-30, -220], [-46, -216]],
 };
+// ---------- walking: a foot on the ground moves back exactly as fast as the body moves forward, so it never slides
+const GAIT = (p, run) => { const a = (run ? 80 : 72) * (['saree', 'gown'].includes(p.top) || ['lungi', 'skirt'].includes(p.low) ? .72 : 1), duty = run ? .36 : .6; return { a, duty, cycle: 2 * a / duty }; };
+// one foot at phase ph -> [forward, height of the ankle above standing, angle]: heel first, flat, push off with the toes, swing with a bent knee
+function step(ph, g, run, amp) {
+  const u = ((ph / TAU) % 1 + 1) % 1, A = g.a * amp, d = g.duty;
+  if (u < d) { const k = u / d, r = k < .18 ? -.3 * (1 - ease(k / .18)) : k > .58 ? .55 * ease((k - .58) / .42) : 0; return [A - 2 * A * k, Math.max(0, r) * 25 * amp - Math.min(0, r) * 9 * amp, r * amp]; }
+  const v = (u - d) / (1 - d), up = Math.sin(Math.PI * Math.pow(v, .8)); return [-A + 2 * A * ease(v), (up * (run ? 62 : 17) + 13.7 * (1 - ease(v / .6)) + 2.7 * ease((v - .6) / .4)) * amp, (v < .7 ? mixN(run ? .95 : .55, -.1, ease(v / .7)) : mixN(-.1, -.3, ease((v - .7) / .3))) * amp];
+}
+let DRAG = 0;                       // how far hair and cloth trail behind right now
 // ---------- drawing helpers: every part has a shadow side (back), a lit edge (front) and a thin tinted outline
 const shadeOf = (col, k = .2) => mix(col, '#3b2470', k), skinShade = sk => mix(sk, '#a03c46', .27), skinLine = sk => mix(sk, '#5a2438', .62), hairLine = h => mix(h, '#150e26', .6);
 function cel(fn, col, o = {}) {
@@ -77,7 +86,7 @@ function face(p, o, t) {
   if (p.beard || p.longBeard) { const b = typeof p.beard === 'string' ? p.beard : hc, len = p.longBeard ? 58 : 13;
     cel(() => { c.moveTo(-hw - 1, 2); c.bezierCurveTo(-hw - 2, hh * .7, -jaw * .9, hh + len * .7, 4, hh + len); c.bezierCurveTo(jaw + 8, hh + len * .6, hw + 1, hh * .7, hw + 1, 12); c.quadraticCurveTo(hw - 6, 27, fx + 23, 25); c.quadraticCurveTo(fx + 13, 18, fx + 1, 22); c.quadraticCurveTo(fx - 12, 18, fx - 22, 26); c.quadraticCurveTo(-hw + 13, 28, -hw + 11, 2); c.closePath(); }, b, { dx: 9, dy: -6, line: mix(b, INK, .5), rim: 1.6, deco: () => { for (let i = -3; i < 4; i++) curve(i * 11 + 5, hh * .72, i * 11 + 3, hh + 2, i * 8 + 5, hh + len - 7, shadeOf(b, .24), 2); } }); }
   // ---- eyes: the lids are part of the shape, so every mood changes the whole eye
-  const blink = !o.photo && ((t * 1000 + p.seed * 977) % 3700) < 130, shut = mood === 'asleep' || o.shut || mood === 'laugh' || blink, big = mood === 'shock' || mood === 'scared' ? 1.16 : 1;
+  const blink = !o.photo && ((t * 1000 + p.seed * 977) % 3700) < 130, shut = mood === 'asleep' || o.shut || o.blink || mood === 'laugh' || blink, big = mood === 'shock' || mood === 'scared' ? 1.16 : 1;
   const es = (.94 + (p.eye - .85) * .3) * (kid ? 1.06 : f ? .95 : old ? .8 : .84) * big, [uo, ui, dn] = { tired: [.46, .56, .9], sad: [.62, .98, .95], cry: [.55, .95, .8], worried: [.78, 1.05, 1], scared: [.95, 1.1, 1.05], angry: [.98, .42, .9], stern: [.8, .58, .85], shy: [.76, .8, .8], proud: [.66, .72, .8], happy: [1, 1, .72], shock: [1.08, 1.08, 1.1] }[mood] || [.94, .94, 1];
   for (const i of [0, 1]) {
     const ex = fx + (i ? 21.5 : -20.5), q = i ? 1 : -1, w = 12 * es * (i ? .92 : 1), U = 17 * es, D = 13 * es, L = -U * (i ? ui : uo), R = -U * (i ? uo : ui);
@@ -129,7 +138,7 @@ function veilCloth(p, hw, hh, col) {      // loose cloth over the head, open at 
   c.beginPath(); c.moveTo(hw + 5, -2); c.bezierCurveTo(hw - 2, -hh * .68, 12, -hh * .98, -5, -hh * .9); c.bezierCurveTo(-hw * .78, -hh * .72, -hw + 1, -12, -hw + 3, 28); c.quadraticCurveTo(-hw + 6, 58, -hw + 18, 80); c.strokeStyle = p.trim; c.lineWidth = 7; c.lineCap = 'round'; c.stroke();
 }
 function hairBack(p, t) {
-  const [hw, hh] = FACES[p.shape] || FACES.oval, h = p.hairCol, sw = Math.sin(t * 1.6) * 3, tie = p.trim || '#e07a5f'; if (p.sex !== 'f' || p.cover === 'hijab' || p.cover === 'helmet') return;
+  const [hw, hh] = FACES[p.shape] || FACES.oval, h = p.hairCol, sw = Math.sin(t * 1.6) * 2.4 + DRAG, tie = p.trim || '#e07a5f'; if (p.sex !== 'f' || p.cover === 'hijab' || p.cover === 'helmet') return;
   if (p.hair === 'bun' && p.cover !== 'veil') { lock(() => c.ellipse(-hw - 9, -26, 27, 28, -.2, 0, TAU), h, () => { c.lineCap = 'round'; for (const r of [19, 11]) { c.beginPath(); c.arc(-hw - 9, -26, r, 2.4, 5.6); c.strokeStyle = strand(h); c.lineWidth = 2.4; c.stroke(); } }); if (p.age !== 'old' && !p.cover) for (let i = 0; i < 9; i++) { const a = 1.35 + i * .42; oval(-hw - 9 + Math.cos(a) * 26, -26 + Math.sin(a) * 27, 5.4, 5.4, '#fffaf0', 1.8, '#a58a9a'); } }
   if (p.hair === 'long') lock(() => { c.moveTo(-hw + 6, -44); c.bezierCurveTo(-hw - 30, -14, -hw - 14 + sw * .4, 40, -hw - 20 + sw, 84); c.bezierCurveTo(-hw - 24 + sw, 112, -hw - 6 + sw, 128, -hw - 14 + sw, 146); c.quadraticCurveTo(-hw + 20, 146, 0, 122); c.lineTo(hw - 8, 106); c.quadraticCurveTo(hw + 12, 60, hw + 2, -20); c.closePath(); }, h, () => { for (const k of [0, 12, 26]) { c.beginPath(); c.moveTo(-hw - 2 + k, 0); c.bezierCurveTo(-hw - 14 + k, 40, -hw + 2 + k + sw, 70, -hw - 8 + k + sw, 138); c.strokeStyle = strand(h, .2); c.lineWidth = 2.2; c.stroke(); } });
   if (p.hair === 'bob') lock(() => { c.moveTo(-hw - 6, -30); c.bezierCurveTo(-hw - 26, 14, -hw - 20 + sw * .5, 54, -hw + 6, 64); c.quadraticCurveTo(0, 74, hw - 6, 60); c.quadraticCurveTo(hw + 14, 40, hw + 4, -20); c.closePath(); }, h);
@@ -188,19 +197,28 @@ const ITEMS = {};                  // filled by props.js
 // o: {x, y, s, face, pose:'stand'|'sit'|'floor', seat, walk (phase or null), run, mood, look, act, talk, hands:[[x,y],[x,y]], item, tears, photo}
 function person(p, o, t) {
   const A = AGES[p.age] || AGES.adult, s = A.s * (o.s || 1) * (p.tall || 1), pose = o.pose || 'stand', w = p.wide * A.thin, seat = (o.seat == null ? 118 : o.seat) / s, sit = pose === 'sit', floor = pose === 'floor', mv = o.walk != null, kid = p.age === 'child' || p.age === 'toddler', lady = p.sex === 'f' && !kid;
-  const breathe = o.photo ? 0 : Math.sin(t * 2.1 + p.seed) * 1.6, ph = mv ? o.walk : 0, bob = mv ? Math.abs(Math.sin(ph)) * (o.run ? 14 : 6) : 0, drop = sit ? 208 - seat - 14 : floor ? 182 : 0;
-  const Hn = o.hands || (ACTS[o.act] || ACTS.rest)(t), hasAct = o.act && o.act !== 'rest', long = ['saree', 'frock', 'gown'].includes(p.top), kurta = p.top === 'kurta' || p.top === 'kameez', skirt = long || p.low === 'lungi' || p.low === 'skirt', tc = p.topCol, lc = p.lowCol, trim = p.trim || '#ffffff', bare = p.low === 'shorts', col = long ? tc : lc, skinO = { sh: skinShade(p.skin), line: skinLine(p.skin), hi: light(p.skin, .25) };
+  const breathe = o.photo ? 0 : Math.sin(t * 2.1 + p.seed) * 1.6, ph = mv ? o.walk : 0, still = o.photo ? 0 : 1, amp = mv ? o.gait ?? 1 : 0, G = GAIT(p, o.run), acts = o.acts || [{ w: 1, act: o.act, hands: o.hands, pose, seat: o.seat }];
+  // sitting down and getting up take a moment: how low the hips are is shared between the poses of the last moments
+  const dropOf = q => q.pose === 'sit' ? 194 - (q.seat == null ? 118 : q.seat) / s : q.pose === 'floor' ? 182 : 0, own = dropOf({ pose, seat: o.seat }), drop = acts.reduce((a, q) => a + q.w * dropOf(q), 0) || own, rise = own - drop;
+  const beat = (at, k) => Math.cos(2 * (ph - at * TAU)) * k, sink = mv ? amp * (o.run ? 9 + beat(.18, 11) : 3 + beat(.05, 4.5)) : 0, mood_ = o.mood, idle_ = still * (1 - Math.min(1, amp)) * (pose === 'stand' ? 1 : .4);
+  const shiver = still * (mood_ === 'laugh' ? Math.abs(Math.sin(t * 9)) * -3 : mood_ === 'cry' ? Math.max(0, Math.sin(t * 7)) * Math.sin(t * 1.3) * 2.6 : 0), hipX = idle_ * (Math.sin(t * .62 + p.seed) * 4 + Math.sin(t * .37 + p.seed * 2) * 2.5) + still * (mood_ === 'scared' ? Math.sin(t * 34) * 1.1 : 0);
+  DRAG = (o.drag || 0) * -13 + (mv ? Math.sin(ph * 2 + 1) * 3 * amp : 0); const Hn = o.hands || (ACTS[o.act] || ACTS.rest)(t), hasAct = o.act && o.act !== 'rest', long = ['saree', 'frock', 'gown'].includes(p.top), kurta = p.top === 'kurta' || p.top === 'kameez', skirt = long || p.low === 'lungi' || p.low === 'skirt', tc = p.topCol, lc = p.lowCol, trim = p.trim || '#ffffff', bare = p.low === 'shorts', col = long ? tc : lc, skinO = { sh: skinShade(p.skin), line: skinLine(p.skin), hi: light(p.skin, .25) };
   const kind = p.shoe === 'bare' ? 'bare' : p.vibe === 'city' && p.low === 'jeans' && p.top !== 'kurta' && !lady ? 'sneaker' : p.age === 'old' || p.low === 'lungi' || p.top === 'saree' || p.top === 'kameez' || p.top === 'kurta' ? 'sandal' : kid || p.top === 'tee' || p.top === 'polo' ? 'sneaker' : 'shoe', shoe = p.shoe && p.shoe !== 'bare' ? p.shoe : (kind === 'sandal' ? '#8a5a3c' : kind === 'sneaker' ? pick(p.vibe === 'city' && !kid ? ['#e9e4da', '#4a5568', '#a65d4e'] : ['#d0606a', '#4f7fb0', '#d9964a', '#4f8f72'], p.seed, 16) : '#4a3340');
-  c.save(); c.translate(o.x, o.y); if (pose === 'stand' && !o.photo) { softShadow(0, 2, 78 * s); softShadow(4 * s, 1, 50 * s); } c.scale(s * (o.face || 1), s);
-  const hy = -208 + drop, Y = drop, S = 57 * w * (lady ? .9 : 1), ws = (lady ? 37 : 44) * w, hp = (lady ? 46 : 43) * w, belly = p.belly || 0;
+  c.save(); c.translate(o.x, o.y); if (pose === 'stand' && !o.photo) { softShadow(0, 2, 78 * s); softShadow(4 * s, 1, 50 * s); } c.scale(s * (o.turn || o.face || 1), s);
+  const hy = -208 + drop + sink, Y = drop + sink, S = 57 * w * (lady ? .9 : 1), ws = (lady ? 37 : 44) * w, hp = (lady ? 46 : 43) * w, belly = p.belly || 0;
   const dots = (k, x0, y0, x1, y1, r, gap) => { c.fillStyle = k; for (let y = y0, i = 0; y < y1; y += gap * .8, i++) for (let x = x0 + (i % 2) * gap / 2; x < x1; x += gap) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); } };
   const checks = (k, x0, y0, x1, y1, gap) => { c.save(); c.globalAlpha *= .55; for (let x = x0; x < x1; x += gap) stroke([[x, y0], [x, y1]], k, gap * .28); for (let y = y0; y < y1; y += gap) stroke([[x0, y], [x1, y]], k, gap * .28); c.restore(); };
   const weave = (x0, y0, x1, y1) => p.vibe !== 'village' || p.pattern === 'dots' ? dots(light(tc, .34), x0, y0, x1, y1, 3, 27) : p.pattern === 'check' ? checks(light(tc, .3), x0, y0, x1, y1, 26) : null;
   // ---- legs (before the body moves up/down)
   const foot = (x, y, r = 0) => { c.save(); c.translate(x, y); c.rotate(r); shoeOf(p, kind, shoe); c.restore(); };
-  const stride = o.run ? 78 : 50, legs = floor ? [] : [[-1, ph + Math.PI], [1, ph]].map(([q, f]) => { const hip = [q * 20 * w, hy]; let ft; if (sit) ft = [64 + q * 13, -Math.max(14, seat - 108)]; else if (mv) ft = [Math.sin(f) * stride, -14 - Math.max(0, Math.cos(f)) * (o.run ? 58 : 28)]; else ft = [q * 24 * w, -14]; const L = mv ? 102 : Math.hypot(ft[0] - hip[0], ft[1] - hip[1]) / 2 + .3, knee = sit ? [72 + q * 12, -seat - 12] : reach(hip, ft, L, L, -1)[0]; return [hip, knee, ft, f]; });
+  const legs = floor ? [] : [[-1, ph + Math.PI], [1, ph]].map(([q, f]) => {
+    const hip = [q * 20 * w + hipX, hy], stand = [q * 24 * w, -14], low = 1 - clamp(own ? Math.abs(rise) / own : 0); let ft = stand, rot = 0, knee;
+    if (mv && !sit) { const [x, y, g] = step(f, G, o.run, amp); ft = [mixN(stand[0], q * 9 * w, Math.min(1, amp)) + x, -14 - y]; rot = g; }
+    if (sit) { const F = [64 + q * 13, -Math.max(14, seat - 108)], K = [72 + q * 12, -seat - 12]; ft = [mixN(stand[0], F[0], low), mixN(-14, F[1], low)]; knee = [mixN(stand[0] + 14, K[0], low), mixN(-108, K[1], low)]; }
+    else knee = reach(hip, ft, mv ? mixN(97.5, o.run ? 102 : 100.8, Math.min(1, amp)) : Math.max(97.5, Math.hypot(ft[0] - hip[0], ft[1] - hip[1]) / 2 + .3), mv ? mixN(97.5, o.run ? 102 : 100.8, Math.min(1, amp)) : Math.max(97.5, Math.hypot(ft[0] - hip[0], ft[1] - hip[1]) / 2 + .3), -1)[0];
+    return [hip, knee, ft, rot]; });
   const drawLegs = () => legs.forEach(([a, k, b, f], i) => {
-    const far = i ? 0 : .1, sk = far ? mix(p.skin, '#a03c46', .1) : p.skin, lift = mv && Math.cos(f) > .2 ? .25 : 0, F = () => foot(b[0] - 2, b[1] + 14, lift);
+    const far = i ? 0 : .1, sk = far ? mix(p.skin, '#a03c46', .1) : p.skin, F = () => { c.save(); c.translate(b[0], b[1]); c.rotate(f); foot(-2, 14); c.restore(); };
     if (skirt || p.top === 'frock') { tube(sit ? [b[0], -seat + 10] : p.top === 'frock' ? a : [a[0], -70], sit ? [b[0], -seat / 2] : p.top === 'frock' ? k : [mixN(a[0], b[0], .6), -45], [b[0], b[1] + 2], 24, 17, sk, skinO); F(); if (p.top === 'frock' && kind === 'sneaker') band(k, b, 7, 21, 13, '#ffffff'); }
     else if (bare) { tube(a, k, [b[0], b[1] + 2], 29, 18, sk, skinO); F(); if (kind === 'sneaker') band(k, b, 7, 21, 12, '#ffffff'); const m = [mixN(k[0], b[0], .06), mixN(k[1], b[1], .06)]; tube(a, [mixN(a[0], k[0], .6), mixN(a[1], k[1], .6)], m, 42 * Math.max(w, .9), 38, dark(lc, far)); band(a, m, 5, 38, 2.4, light(lc, .3), null); }
     else { const wide = p.low === 'salwar', q = dark(lc, far); F(); tube(a, k, [b[0], b[1] + (wide ? -3 : 3)], (wide ? 46 : 41) * Math.max(w, .92), wide ? 27 : 29, q); if (wide) { band(k, b, 5, 31, 9, trim); } else if (p.low === 'jeans') { band(k, b, 4, 30, 10, light(lc, .28)); if (!sit && !mv) { curve(a[0] + 11, hy + 40, k[0] + 11, k[1], b[0] + 10, b[1] - 16, light(lc, .32), 1.8); blob(k[0], mixN(a[1], k[1], .6), 20, '255,255,255', .13, 2); } } else { band(k, b, 2, 29, 2.4, shadeOf(lc, .35), null); if (!sit && !mv) curve(a[0] + 5, hy + 50, k[0] + 5, k[1], b[0] + 5, b[1] - 14, shadeOf(lc, .3), 2.2); } }
@@ -209,8 +227,8 @@ function person(p, o, t) {
   const skirtShape = () => {
     const lungi = p.low === 'lungi' && !long, deco = () => { if (lungi) checks(light(col, .4), -120, sit ? -seat - 40 : hy - 30, 130, 10, 21); if (p.top === 'saree') weave(-110, hy - 30, 130, 0); };
     if (sit) { cel(() => { c.moveTo(-40 * w, hy - 22); c.lineTo(34 * w, hy - 26); c.quadraticCurveTo(102, -seat - 42, 106, -seat + 6); c.lineTo(103, -Math.max(26, seat - 96)); c.quadraticCurveTo(70, -Math.max(18, seat - 104), 37, -Math.max(24, seat - 98)); c.lineTo(33, -seat + 28); c.quadraticCurveTo(-30, -seat + 30, -44 * w, -seat + 8); c.closePath(); }, col, { deco: () => { deco(); const b = -Math.max(26, seat - 96); curve(108, b - 8, 70, b, 32, b - 6, long ? trim : light(col, .35), 11); for (const x of [56, 74, 90]) curve(x - 4, -seat + 16, x, (b - seat) / 2, x - 2, b - 16, shadeOf(col, .24), 2.6); curve(-20, -seat - 2, 40, -seat - 16, 84, -seat - 4, shadeOf(col, .22), 2.8); } }); return; }
-    const a = mv ? Math.sin(ph) * stride * .62 : 0, [r, e] = hemline(p.top === 'frock' ? -96 : -24, a);
-    cel(() => { c.moveTo(-ws - 1, hy - 26); c.lineTo(ws + 1, hy - 26); c.bezierCurveTo(hp + 8, hy + 16, r - 5, hy + 80, r, e); c.quadraticCurveTo(0, e + 14, -r, e); c.bezierCurveTo(-r + 3, hy + 80, -hp - 8, hy + 16, -ws - 1, hy - 26); }, col, { dx: 12, deco: () => { deco();
+    const xs = legs.map(l => l[2][0]), long_ = p.top === 'frock' ? .5 : 1, a = 0, [r0, e] = hemline(p.top === 'frock' ? -96 : -24, 0), r = Math.max(r0, (Math.max(...xs) + 20) * long_) - hipX * .5, l_ = Math.max(r0, (-Math.min(...xs) + 20) * long_) + (mv ? DRAG * -.3 : 0);
+    cel(() => { c.moveTo(-ws - 1, hy - 26); c.lineTo(ws + 1, hy - 26); c.bezierCurveTo(hp + 8, hy + 16, r - 5, hy + 80, r, e); c.quadraticCurveTo(0, e + 14, -l_, e); c.bezierCurveTo(-l_ + 3, hy + 80, -hp - 8, hy + 16, -ws - 1, hy - 26); }, col, { dx: 12, deco: () => { deco();
       if (p.top === 'frock') { for (const q of [-.62, -.2, .22, .64]) curve(q * ws, hy - 10, q * r * .8, hy + 40, q * r, e + 6, shadeOf(col, .22), 2.8); curve(-r - 4, e - 9, 0, e + 5, r + 4, e - 9, trim, 8); }
       else { for (const [q, k] of [[.05, 6], [.24, 14], [.43, 22], [.62, 28]]) curve(q * ws + 4, hy - 8, q * hp + a * .2, hy + 80, q * r + k * .35 + a * .35, e, shadeOf(col, .26), 2.8); curve(-r - 4, e - (p.top === 'saree' ? 7 : 4), 0, e + 7, r + 4, e - (p.top === 'saree' ? 7 : 4), long ? trim : light(col, .35), p.top === 'saree' ? (p.vibe === 'village' ? 23 : 15) : 7); if (p.top === 'saree') curve(-r - 4, e - 24, 0, e - 10, r + 4, e - 24, p.vibe === 'village' ? shadeOf(tc, .3) : trim, 2.4); } } });
   };
@@ -220,13 +238,21 @@ function person(p, o, t) {
     const q = bare ? p.skin : lc, O = bare ? { ...skinO, dx: 8 } : { dx: 8 }, shin = (z, k) => { c.save(); c.scale(z, 1); cel(() => { c.moveTo(0, hy - 6); c.bezierCurveTo(50, hy - 22, 118, -42, 116, -17); c.bezierCurveTo(115, 3, 70, 2, -14, 0); c.quadraticCurveTo(-24, -12, -8, -19); c.closePath(); }, k, O); c.restore(); }, toe = z => { c.save(); c.translate(-z * 16, -1); c.scale(-z, 1); shoeOf(p, kind, shoe); c.restore(); };
     toe(-1); shin(-1, dark(q, .07)); toe(1); shin(1, q); if (bare) for (const z of [-1, 1]) tube([z * 16, hy], [z * 46, -30], [z * 66, -24], 38, 32, lc); else curve(94, -26, 60, -14, 14, -14, shadeOf(lc, .3), 2.4);
   }
-  c.translate(0, -bob - breathe * .5); if (mv) c.rotate(o.run ? .12 : .03);
+  c.translate(hipX, shiver - breathe * .5); { const g = amp * (o.run ? .13 : .035) + (o.lean || 0) - hipX * .0022 + (o.talk ? Math.sin(t * 2.3 + p.seed) * .008 : 0); c.translate(0, hy); c.rotate(g); c.translate(0, -hy); }
   // ---- arms
   const sh = [[S - 12 * w, -347 + Y], [-S + 12 * w, -347 + Y]], sleeve = p.top === 'saree' ? (p.blouse || dark(tc, .35)) : tc, naked = p.top === 'vest', half = ['tee', 'polo', 'saree', 'frock'].includes(p.top) || p.sleeves === 'half' && p.top !== 'coat' && p.top !== 'kameez' && p.top !== 'kurta', rolled = p.sleeves === 'rolled' && p.top === 'shirt', hands = [], aw = (lady ? .86 : kid ? .94 : 1) * Math.max(.92, Math.min(1.1, w));
-  const swing = mv && !hasAct && !o.hands, arm = i => {
-    let h = Hn[i]; if (swing) h = [(i ? -44 : 44) + Math.sin(ph + (i ? 0 : Math.PI)) * (o.run ? 78 : 46), o.run ? -262 : -205];
-    const b = [h[0], h[1] + Y]; if ((floor || sit) && !hasAct && !o.hands) { b[0] = i ? 18 : 74; b[1] = floor ? -44 : -seat - 34; }
-    const R = [1, -1].map(q => reach(sh[i], b, 80, 78, q)), dy = R[0][0][1] - R[1][0][1], [j, e] = ['hips', 'cry', 'shock'].includes(o.act) ? (i ? R[0][0][0] < R[1][0][0] ? R[0] : R[1] : R[0][0][0] > R[1][0][0] ? R[0] : R[1]) : Math.abs(dy) > 14 ? (dy > 0 ? R[0] : R[1]) : R[0][0][0] < R[1][0][0] ? R[0] : R[1];
+  // where elbow and hand are for one action. Every recent action keeps a share, so arms travel from pose to pose
+  const swing = mv && !hasAct && !o.hands, solve = (i, q) => {
+    const has = (q.act && q.act !== 'rest') || q.hands, low_ = q.pose === 'sit' || q.pose === 'floor', h = (q.hands || (ACTS[q.act] || ACTS.rest)(t))[i], b = [h[0], h[1] + Y]; if (low_ && !has) { b[0] = i ? 18 : 74; b[1] = q.pose === 'floor' ? -44 : -(q.seat == null ? 118 : q.seat) / s - 34; }
+    const R = [1, -1].map(z => reach(sh[i], b, 80, 78, z)), dy = R[0][0][1] - R[1][0][1]; let [j, e] = ['hips', 'cry', 'shock'].includes(q.act) ? (i ? R[0][0][0] < R[1][0][0] ? R[0] : R[1] : R[0][0][0] > R[1][0][0] ? R[0] : R[1]) : Math.abs(dy) > 14 ? (dy > 0 ? R[0] : R[1]) : R[0][0][0] < R[1][0][0] ? R[0] : R[1];
+    if (mv && !has && !low_) {      // walking: arms swing from the shoulder against the legs, the elbow follows a little later
+      const m = i ? -1 : 1, k = Math.min(1, amp * 1.25), g = -m * Math.cos(ph - .15) * (o.run ? .75 : .4) * amp + (o.run ? -.12 : .02), d = g + (o.run ? 1.45 - m * Math.cos(ph - .5) * .3 : .24 - m * Math.cos(ph - .7) * .16), J = [sh[i][0] + Math.sin(g) * 80, sh[i][1] + Math.cos(g) * 80], E = [J[0] + Math.sin(d) * 78, J[1] + Math.cos(d) * 78];
+      j = [mixN(j[0], J[0], k), mixN(j[1], J[1], k)]; e = [mixN(e[0], E[0], k), mixN(e[1], E[1], k)];
+    }
+    return [j, e];
+  };
+  const arm = i => {
+    const all = acts.map(q => [q.w, solve(i, q)]), mean = n => [0, 1].map(d => all.reduce((a, [w_, z]) => a + w_ * z[n][d], 0)), j = mean(0), e = mean(1);
     const a = Math.atan2(e[1] - j[1], e[0] - j[0]), idle = !hasAct || swing, hk = idle || (i && ['up', 'wave', 'point', 'phone', 'wipe', 'give', 'carry', 'umbrella', 'knock', 'heart', 'explain', 'eat'].includes(o.act)) ? 'relax' : i ? HANDS[o.act] || 'relax' : o.item && o.act !== 'point' ? 'fist' : HANDS[o.act] || 'relax', drawHand = () => { c.save(); c.translate(e[0] - Math.cos(a) * 2, e[1] - Math.sin(a) * 2); if (o.act === 'shock') { c.rotate(i ? -1.25 : -1.9); if (!i) c.scale(1, -1); } else { c.rotate(a); if (Math.cos(a) < -.35) c.scale(1, -1); } hand(p, hk); c.restore(); };
     if (rolled) { const z = [mixN(j[0], e[0], .26), mixN(j[1], e[1], .26)]; drawHand(); tube(sh[i], j, e, 27 * aw, 18 * aw, p.skin, skinO); if (p.watch && !i) { band(j, e, 9, 20 * aw, 7, '#4a3340'); band(j, e, 9, 12, 11, '#f3efe6'); } tube(sh[i], j, z, 32 * aw, 28 * aw, sleeve); band(j, z, 3, 31 * aw, 10, light(sleeve, .25)); }
     else if (half || naked) {
@@ -240,10 +266,10 @@ function person(p, o, t) {
     }
     hands[i] = [e[0] + Math.cos(a) * 9, e[1] + Math.sin(a) * 9];
   };
-  if (p.top === 'saree') cel(() => { c.moveTo(-S + 26, -368 + Y); c.quadraticCurveTo(-S - 14, -350 + Y, -S - 20 + (mv ? -10 : 0), Math.min(hy + 24, -60)); c.quadraticCurveTo(-S + 4, Math.min(hy + 34, -50), -S + 26, Math.min(hy + 22, -62)); c.closePath(); }, dark(tc, .08), { deco: () => { const e = Math.min(hy + 22, -62); curve(-S - 30, e - 4, -S, e + 4, -S + 34, e - 6, trim, 15); curve(-S - 2, -300 + Y, -S - 6, -250 + Y, -S, e - 16, shadeOf(tc, .3), 2.6); } });
+  if (p.top === 'saree') cel(() => { c.moveTo(-S + 26, -368 + Y); c.quadraticCurveTo(-S - 14, -350 + Y, -S - 20 + DRAG, Math.min(hy + 24, -60)); c.quadraticCurveTo(-S + 4, Math.min(hy + 34, -50), -S + 26, Math.min(hy + 22, -62)); c.closePath(); }, dark(tc, .08), { deco: () => { const e = Math.min(hy + 22, -62); curve(-S - 30, e - 4, -S, e + 4, -S + 34, e - 6, trim, 15); curve(-S - 2, -300 + Y, -S - 6, -250 + Y, -S, e - 16, shadeOf(tc, .3), 2.6); } });
   arm(1);
-  const nod = o.photo ? 0 : Math.sin(t * (o.talk ? 3.4 : 1.1) + p.seed) * (o.talk ? 2.4 : 1), low = { sad: .09, cry: .12, tired: .1, asleep: .2, shy: .07 }[o.mood] || 0;
-  const headAt = fn => { c.save(); c.translate(3 + (A.stoop ? 10 : 0), -390 + Y); c.rotate((low + nod * .008 + (A.stoop ? .05 : 0)) + (o.tilt || 0)); c.scale(A.head, A.head); c.translate(0, -46); fn(); c.restore(); };
+  const nod = o.photo ? 0 : o.talk ? (Math.sin(t * 3.4 + p.seed) + Math.sin(t * 5.3) * .6) * 2.2 : Math.sin(t * 1.1 + p.seed), low = { sad: .09, cry: .12, tired: .1, asleep: .2, shy: .07 }[o.mood] || 0;
+  const headAt = fn => { c.save(); c.translate(3 + (A.stoop ? 10 : 0), -390 + Y); c.rotate((low + nod * .008 - (o.lean || 0) * .6 - amp * (o.run ? .07 : .02) + (mv ? Math.sin(2 * ph) * .012 * amp : 0) + (A.stoop ? .05 : 0)) + (o.tilt || 0)); c.scale(A.head, A.head); c.translate(0, -46); fn(); c.restore(); };
   headAt(() => hairBack(p, t));
   // ---- torso
   if (skirt && !floor && p.top !== 'kurta') skirtShape();
@@ -289,9 +315,9 @@ function person(p, o, t) {
   // ---- head
   const head = () => headAt(() => { face(p, o, t); hairFront(p); });
   head(); arm(0); if (o.act === 'cry' || o.act === 'shock') arm(1);
-  if (['pray', 'hold', 'text', 'work', 'fold'].includes(o.act)) { /* the far hand also shows */ const b = Hn[1], side = o.act === 'fold' ? 1 : 0; c.save(); c.translate(b[0] - (side ? 6 : 8), b[1] + Y + (side ? 0 : 6)); c.rotate(o.act === 'pray' ? -1.2 : side ? -.3 : -.5); hand(p, side ? 'relax' : 'fist'); c.restore(); }
+  if (['pray', 'hold', 'text', 'work', 'fold'].includes(o.act) && acts.reduce((a, q) => a + (q.act === o.act ? q.w : 0), 0) > .9) { /* the far hand also shows */ const b = Hn[1], side = o.act === 'fold' ? 1 : 0; c.save(); c.translate(b[0] - (side ? 6 : 8), b[1] + Y + (side ? 0 : 6)); c.rotate(o.act === 'pray' ? -1.2 : side ? -.3 : -.5); hand(p, side ? 'relax' : 'fist'); c.restore(); }
   const it = o.item || (o.act === 'phone' || o.act === 'text' ? 'phone' : null); if (it && ITEMS[it]) { c.save(); c.translate(hands[0][0], hands[0][1]); if (o.face === -1) c.scale(-1, 1); ITEMS[it](o, t); c.restore(); }
-  c.restore(); return { top: o.y + (-500 - (A.head - 1) * 105 + Y) * s, head: [o.x + 3 * (o.face || 1) * s, o.y + (-436 + Y) * s], s, hand: hands[0] && [o.x + hands[0][0] * s * (o.face || 1), o.y + hands[0][1] * s] };
+  c.restore(); return { top: o.y + (-500 - (A.head - 1) * 105 + Y) * s, head: [o.x + 3 * (o.face || 1) * s, o.y + (-436 + Y) * s], s, hand: hands[0] && [o.x + hands[0][0] * s * (o.turn || o.face || 1), o.y + hands[0][1] * s] };
 }
 // a person lying down: bed top at y, head at the left (face 1) or right (-1)
 function lying(p, o, t) {

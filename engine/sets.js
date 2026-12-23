@@ -42,3 +42,4 @@ const SETS = {
   // plain backdrop for icons, numbers and thoughts
   card: (v, q, t) => { const k = q.col || pick(['#f2b99a', '#a9cfc6', '#c5b5e3', '#f0d38a', '#a9bfe3'], q.seed + strSeed(q.key || 'c'), 1); c.fillStyle = k; c.fillRect(v.l, v.t, v.r - v.l, v.b - v.t); const cx = (v.l + v.r) / 2, cy = (v.t + v.b) / 2; for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + t * .05; c.fillStyle = light(k, .16); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, 2600, a, a + TAU / 28); c.closePath(); c.fill(); } },
 };
+const OWN_SETS = Object.keys(SETS);    // the places of the engine itself, without those of extra.js

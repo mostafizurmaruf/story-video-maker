@@ -52,7 +52,7 @@ def fx(name, d=None, run=False):
         return fade(np.sin(2 * np.pi * (330 * t + 2600 * t * t)) * np.exp(-28 * t) * .5, .002, .02)
     if name == 'steps':
         d = max(.5, d or 1.4)
-        return hits(d, np.arange(.05, d, .24 if run else .42), lambda: fade(noise(.09, 14, 300) * np.exp(-36 * tt(.09)) + .5 * tone(82, .09, 40), .002, .02) * R.uniform(.7, 1))
+        return hits(d, np.arange(.05, d, .36 if run else .4), lambda: fade(noise(.09, 14, 300) * np.exp(-36 * tt(.09)) + .5 * tone(82, .09, 40), .002, .02) * R.uniform(.7, 1))
     if name == 'knock':
         return hits(1.2, [0, .2, .4], lambda: tone(190, .16, 34, (1, .5, .3)) * .9)
     if name == 'door':

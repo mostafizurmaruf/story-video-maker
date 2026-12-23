@@ -17,6 +17,7 @@ Check these on the boards before rendering.
 - Age is visible: `old` for grandparents, `child` for children.
 - Faces match the words. People look at whoever is speaking. Nobody smiles in a sad line by accident.
 - Legs move exactly when the person moves or the ground scrolls.
+- Nothing hangs in the air: cups, plates and books stand on a table, in a hand or on the floor.
 - Sitting people are on the furniture, lying people are on the bed, riders are on the vehicle.
 - At a burial or a men's prayer gathering, follow local custom about who is present.
 

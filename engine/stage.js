@@ -6,6 +6,32 @@ const SEATS = { chair: 118, stool: 90, bench: 112, sofa: 118, bed: 132, cot: 112
 const PROBLEMS = []; const oops = (i, m) => { const s = `row ${i + 1}: ${m}`; if (!PROBLEMS.includes(s)) PROBLEMS.push(s); };
 const norm = w => String(w).normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '').toLowerCase();
 let ROWS = [], DUR = 0;
+// ---------- nothing hangs in the air. A small thing over a table stands ON it: at the right height, inside its edges and in front of it
+const TOPS = { table: o => [(o.h || 130) + 18, (o.w || 260) / 2], desk: () => [158, 162], stool: o => [(o.h || 90) + 12, 46], chair: o => [(o.h || 118) + 8, 60], bench: o => [(o.h || 112) + 10, (o.w || 420) / 2], sofa: o => [134, (o.w || 480) / 2 - 46], bed: o => [142, (o.w || 560) / 2 - 10], cot: o => [118, (o.w || 480) / 2], cupboard: () => [420, 105], shelf: () => [380, 110], fridge: () => [370, 78], stove: () => [78, 80], box: o => [(o.w || 120) * .7, (o.w || 120) / 2] };   // [height, half width]
+const SMALL = { plate: [46, 1], cup: [20, 1], books: [40, 1], laptop: [70, 1], pot: [60, 1], lantern: [20, 1], flowers: [44, 1], gift: [44, 1], box: [60, 0], bag: [58, 0], suitcase: [56, 0], sack: [50, 0] };   // [half width, belongs on a table even when no height is given]
+const LOOSE = { money: [70, 34], coin: [40, 40], letter: [70, 90], envelope: [82, 54] };   // [half width, how far it reaches below its middle]: also used as big signs in the air
+const SURFACES = { kitchen: [-266, -600], shop: [-262], bazaar: [-220] };                // counters painted into a place; extra.js may add its own: SURFACES.bakery = [-240]
+const topOf = q => { const [h, half] = TOPS[q.p](q), k = q.s || 1; return { y: (q.y || 0) - h * k, half: half * k }; };
+function standOn(R, p) {              // -> { x, y, on } where on = the furniture below, or null when it stays where the story put it
+  const kind = SMALL[p.p] || LOOSE[p.p]; if (!kind || p.float || R.set === 'card') return null;
+  const k = p.s || 1, w = kind[0] * k, loose = !!LOOSE[p.p], low = loose ? kind[1] * k : 0, x = p.x || 0, y = (p.y || 0) + low;
+  const under = R.props.filter(q => q !== p && TOPS[q.p] && !(q.p === 'box' && p.p === 'box' && !p.y)).map(q => ({ q, dx: x - (q.x || 0), ...topOf(q) })).filter(b => Math.abs(b.dx) <= b.half + w + (loose ? 0 : 40) && (p.y == null ? kind[1] && ['table', 'desk', 'stove'].includes(b.q.p) && !loose : y < (b.q.y || 0) - 40) && (!loose || Math.abs(y - b.y) < 130)).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y));
+  if (under[0]) { const b = under[0], room = Math.max(0, b.half - w * .8); return { dx: clamp(b.dx, -room, room), y: b.y + 3 - low, on: b.q }; }
+  if (loose || y > -100) return null; const tops = SURFACES[R.set] || [];
+  if (tops.length) return { y: tops.reduce((a, b) => Math.abs(b - y) < Math.abs(a - y) ? b : a) + 3, on: null };
+  return OWN_SETS.includes(R.set) ? { y: -8, on: null, lost: true } : { y: p.y, on: null, lost: true };
+}
+const near = (R, who, name, reach) => R.props.filter(q => q.p === name && Math.abs((q.x || 0) - (who.x || 0)) < reach * (q.s || 1)).sort((a, b) => Math.abs((a.x || 0) - (who.x || 0)) - Math.abs((b.x || 0) - (who.x || 0)))[0];
+const RIDES = ['cycle', 'rickshaw', 'cng', 'car', 'bus', 'boat'], riding = R => R.set === 'bus' || R.props.some(q => RIDES.includes(q.p));
+function settlePeople(R) {            // people sit on their seat and lie on their bed, also when the numbers in the story are a little off
+  if (riding(R)) return; R.props = R.props.map(q => ({ ...q }));
+  R.people = R.people.map(o => {
+    if (o.pose === 'lie') { const b = near(R, o, 'bed', 280) || near(R, o, 'cot', 240); return b ? { ...o, y: (b.y || 0) - (b.p === 'bed' ? 146 : 118) * (b.s || 1), z: o.z ?? (b.z ?? (b.y || 0) - 30) + 5 } : o; }
+    const q = o.sitOn && TOPS[o.sitOn] && near(R, o, o.sitOn, { chair: 110, stool: 110 }[o.sitOn] || 280); if (!q) return o;
+    if (['chair', 'stool'].includes(q.p) && Math.abs((q.x || 0) - (o.x || 0)) > 14 && o.to == null) q.x = o.x || 0;
+    return Math.abs((o.y || 0) - (q.y || 0)) > 14 ? { ...o, y: q.y || 0 } : o;
+  });
+}
 // ---------- timeline: rows inherit the place, props and people of the row before unless they name a new `set`
 function build() {
   Object.entries(STORY.cast).forEach(([k, d]) => STORY.cast[k] = makePerson(k, d, STORY.seed || 1));
@@ -19,6 +45,7 @@ function build() {
     const names = (r.people || []).map(p => p.who); new Set(names).size < names.length && oops(i, 'the same person is listed twice');
     R.people = [...old.map(q => { const n = (r.people || []).find(p => p.who === q.who); return n ? { ...q, ...n } : q; }), ...(r.people || []).filter(p => !old.some(q => q.who === p.who))];
     R.props = fresh || r.clearProps ? r.props || [] : [...prev.props.filter(p => !gone.includes(p.id || p.p)).map(p => { const q = { ...p }; if (q.to != null) q.x = q.to; delete q.to; delete q.on; delete q.enter; return q; }), ...(r.props || [])];
+    settlePeople(R);
     R.key = fresh ? (r.place || `${r.set}-${i}`) : prev.key; R.sd = r.seed ?? (STORY.seed || 1) * 7 + strSeed(R.key); if (!fresh) R.sd = r.seed ?? prev.sd;
     R.first = fresh ? i : prev.first; prev = R; return R;
   });
@@ -33,18 +60,36 @@ function cue(R, on, quiet) {
 }
 const talking = (R, t) => R.by && R.words.some(w => t >= w[1] - .05 && t <= w[2] + .07);
 const half = () => W / 2 / (WIDE ? 1.05 : 1.15);
+// how fast the legs go (rate) and how long the steps are (amp) for a body speed V, so that feet and ground agree
+function pace(o, V) { const p = STORY.cast[o.who] || {}, G = GAIT(p, o.run), size = G.cycle * (AGES[p.age] || AGES.adult).s * (o.s || 1) * (p.tall || 1), amp = clamp(Math.sqrt(V / size / (o.run ? 1.4 : 1.25)), .6, 1.08); return { amp, rate: V / size / amp * TAU }; }
 // where a person / prop is at t -> {...o, x, walk}
 function moved(R, o, t, isPerson) {
   let x0 = o.x || 0, x1 = x0, at0 = cue(R, o.on), speed = o.run ? 620 : o.speed || (isPerson ? 300 : 520); const off = half() + (isPerson ? 170 : 750);
   if (o.enter) x0 = o.enter === 'left' ? -off + Math.min(0, x1) : off + Math.max(0, x1); else if (o.exit) { x1 = o.exit === 'left' ? -off : off; } else if (o.to != null) x1 = o.to; else return { ...o, vx: 0 };
-  const dist = Math.abs(x1 - x0), dur = o.dur || Math.min(dist / speed, Math.max(.6, (R.end - at0) * (o.exit ? 1 : .82))), k = clamp((t - at0) / dur), x = mixN(x0, x1, k), on = k > 0 && k < 1, A = isPerson ? (AGES[(STORY.cast[o.who] || {}).age] || AGES.adult).s * (o.s || 1) : 1, dir = Math.sign(x1 - x0);
-  return { ...o, x, vx: on ? dir : 0, walk: on && isPerson && o.pose !== 'sit' ? Math.abs(x - x0) / ((o.run ? 310 : 200) * A) * TAU : null, rolled: (x - x0) / 60, hidden: !!o.enter && k <= 0, face: isPerson && (on || (o.exit && k >= 1)) ? dir : o.face, carryFace: dir };
+  const dist = Math.abs(x1 - x0), dur = o.dur || Math.min(dist / speed, Math.max(.6, (R.end - at0) * (o.exit ? 1 : .82))), dir = Math.sign(x1 - x0), tau = clamp((t - at0) / dur) * dur, on = tau > 0 && tau < dur;
+  // speeds up and slows down instead of starting and stopping at once
+  const ramp = Math.min(.34, dur / 3.5), V = dist / (dur - ramp) || 0, end = dur - tau, run_ = tau < ramp ? V * tau * tau / 2 / ramp : end < ramp ? dist - V * end * end / 2 / ramp : V * (tau - ramp / 2), x = x0 + dir * run_, g = isPerson && on && o.pose !== 'sit' ? pace(o, V) : null;
+  const part = z => ramp * 2 / 3 * Math.pow(clamp(z / ramp), 1.5), walked = part(tau) + clamp(tau - ramp, 0, dur - 2 * ramp) + (end < ramp ? part(ramp) - part(end) : 0);
+  return { ...o, x, vx: on ? dir : 0, walk: g ? walked * g.rate : null, gait: g ? g.amp * Math.sqrt(clamp(Math.min(tau, end) / ramp)) : 0, rolled: (x - x0) / 60, hidden: !!o.enter && tau <= 0, face: isPerson && (on || (o.exit && tau >= dur)) ? dir : o.face, carryFace: dir };
 }
-function peopleAt(R, t) {
-  const L = R.people.map(o0 => { let o = { ...o0 }; for (const th of o0.then || []) if (t >= cue(R, th.on)) { const { on, ...x } = th; Object.assign(o, x); } const m = moved(R, o, t, true); if (o.show != null && t < cue(R, o.show)) m.hidden = true; if (o.hide != null && t >= cue(R, o.hide)) m.hidden = true; if (o.walk === true && (m.walk == null || m.walk === true)) m.walk = (t - ROWS[R.first].s) * (o.run ? 12 : 7.4); if (o.walk === false) m.walk = null; if (o.sitOn) { m.pose = 'sit'; m.seat = m.seat || SEATS[o.sitOn] || 112; } m.talk = R.by === o.who && talking(R, t); return m; }).filter(o => !o.hidden && STORY.cast[o.who]);
+const SEEN = new Map();               // the same moment is asked for many times while smoothing
+function peopleAt(R, t) { const k = R.i + ':' + Math.round(t * 2000); if (!SEEN.has(k)) { if (SEEN.size > 900) SEEN.clear(); SEEN.set(k, peopleNow(R, t)); } return SEEN.get(k).map(o => ({ ...o })); }
+function peopleNow(R, t) {
+  const L = R.people.map(o0 => { let o = { ...o0 }; for (const th of o0.then || []) if (t >= cue(R, th.on)) { const { on, ...x } = th; Object.assign(o, x); } const m = moved(R, o, t, true); if (o.show != null && t < cue(R, o.show)) m.hidden = true; if (o.hide != null && t >= cue(R, o.hide)) m.hidden = true; if (o.walk === true && (m.walk == null || m.walk === true)) { const V = R.scroll ? Math.abs(R.scroll === true ? 250 : R.scroll) : 0, g = V ? pace(o, V) : { amp: 1, rate: o.run ? 9 : 7.4 }; m.walk = (t - ROWS[R.first].s) * g.rate; m.gait = g.amp; } if (o.walk === false) m.walk = null; if (o.sitOn) { m.pose = 'sit'; m.seat = m.seat || SEATS[o.sitOn] || 112; } m.talk = R.by === o.who && talking(R, t); return m; }).filter(o => !o.hidden && STORY.cast[o.who]);
   const sp = L.find(o => o.who === R.by);
   for (const o of L) { const others = L.filter(q => q !== o), tgt = (typeof o.lookAt === 'string' ? others.find(q => q.who === o.lookAt) : null) || (o !== sp && sp) || others.sort((a, b) => Math.abs(a.x - o.x) - Math.abs(b.x - o.x))[0]; if (o.face == null) o.face = tgt ? (tgt.x >= o.x ? 1 : -1) : 1; if (Array.isArray(o.lookAt)) o.look = [o.lookAt[0] * o.face, o.lookAt[1]]; else if (tgt && !o.vx) { const ha = headY(o), hb = headY(tgt); o.look = [Math.sign(tgt.x - o.x) * o.face, clamp((hb - ha) / 260, -1, 1)]; } else o.look = [.8, 0]; }
   return L;
+}
+// people as they are drawn: hands, looks, turns and poses of the last third of a second flow into each other. Depends only on t, so frames can be made in any order
+const SOFT = Array.from({ length: 15 }, (_, i) => { const h = j => j >= 0 && j < 9 ? (1 - Math.cos(TAU * (j + .5) / 9)) / 9 : 0; return { soft: h(i), hand: 1.1 * h(i) - .1 * h(i - 6) }; });   // hands go a little too far and come back
+function actorsAt(R, t) {
+  const past = SOFT.map((_, i) => { let q = R, z = t - i / 30; if (z < R.s) { if (R.fresh || !ROWS[R.i - 1]) z = R.s; else { q = ROWS[R.i - 1]; z = Math.max(q.s, z); } } return peopleAt(q, z); });
+  return past[0].map(m => {
+    let last = m; const H = past.map(L => last = L.find(q => q.who === m.who) || last), acts = new Map(), look = [0, 0]; let turn = 0;
+    H.forEach((q, i) => { const k = JSON.stringify([q.act || 'rest', q.hands || 0, q.pose || 'stand', q.seat || 0]); if (!acts.has(k)) acts.set(k, { w: 0, act: q.act, hands: q.hands, pose: q.pose || 'stand', seat: q.seat }); acts.get(k).w += SOFT[i].hand; turn += SOFT[i].soft * (q.face || 1); look[0] += SOFT[i].soft * (q.look ? q.look[0] : 1); look[1] += SOFT[i].soft * (q.look ? q.look[1] : 0); });
+    const v = (H[0].x - H[3].x) * 10, before = (H[3].x - H[6].x) * 10, f = m.face || 1, face = turn >= 0 ? 1 : -1, moody = (H[0].mood || 'calm') !== (H[3].mood || 'calm') && m.mood !== 'shock', size = sc(m);
+    return { ...m, acts: [...acts.values()], face, turn: face * (.2 + .8 * Math.min(1, Math.abs(turn))), look: [look[0], look[1]], blink: moody || Math.abs(turn) < .5, drag: clamp(v * f / 420 / size, -1.6, 1.6), lean: clamp((v - before) * f / 100 * .006 / size, -.07, .07) };
+  });
 }
 const sc = o => (AGES[STORY.cast[o.who].age] || AGES.adult).s * (o.s || 1) * (STORY.cast[o.who].tall || 1);
 const headY = o => (o.y || 0) - (o.pose === 'lie' ? 70 : o.pose === 'floor' ? 254 : o.pose === 'sit' ? 242 + (o.seat || 118) / sc(o) : 436) * sc(o);
@@ -85,8 +130,8 @@ function drawRow(R, t, cam0) {
   c.save(); c.translate(W / 2 + Math.sin(t * 71) * sh, H / 2 + Math.cos(t * 83) * sh); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); const pad = { l: v.l - 30, r: v.r + 30, t: v.t - 30, b: v.b + 30 }, q = ctxOf(R, t);
   if (!SETS[R.set]) { oops(R.i, `no set called "${R.set}"`); c.fillStyle = '#ccc'; c.fillRect(v.l, v.t, 5000, 5000); } else SETS[R.set](pad, q, t);
   const night = { night: 'rgba(26,24,88,.40)', evening: 'rgba(190,80,60,.13)', rain: 'rgba(60,80,110,.20)', morning: 'rgba(255,190,110,.10)' }[q.time], outdoors = OUT.includes(R.set) || R.outdoors; if (night && outdoors) { c.fillStyle = night; c.fillRect(pad.l, pad.t, pad.r - pad.l, pad.b - pad.t); } else if (q.time === 'night' && R.set !== 'card') { c.fillStyle = q.dark ? 'rgba(26,24,88,.42)' : 'rgba(26,24,88,.16)'; c.fillRect(pad.l, pad.t, pad.r - pad.l, pad.b - pad.t); }
-  const L = peopleAt(R, t), drawProp = p0 => { const p = moved(R, p0, t, false); if (p.hidden || (p.show != null && t < cue(R, p.show)) || (p.hide != null && t >= cue(R, p.hide))) return; const f = PROPS[p.p]; if (!f) return oops(R.i, `no prop called "${p.p}"`); const s = (p.s || 1) * (p.show != null && !p.noPop ? pop((t - cue(R, p.show)) / .3) : 1); if (s <= 0) return; at(p.x || 0, p.y || 0, s, () => f({ ...p, roll: 0, ...(p.rolled ? { roll: 1 } : p.roll ? { roll: p.roll } : {}), tl: t, when: q => cue(R, q), k: clamp((t - R.s) / (R.end - R.s)), talking: talking(R, t) ? R.by : null }, p.rolled ? (p.face === -1 ? -p.rolled : p.rolled) : t), p.rot || 0, p.face || 1); };
-  const items = [...R.props.map(p => ({ z: p.z ?? (p.front ? 1e4 : (p.y || 0) - 30), f: () => drawProp(p) })), ...L.map(o => ({ z: o.z ?? (o.y || 0), f: () => { const p = STORY.cast[o.who]; if (o.act && !ACTS[o.act]) oops(R.i, `no act called "${o.act}"`); if (o.item && !ITEMS[o.item]) oops(R.i, `no item called "${o.item}"`); const g = { y: 0, mood: 'calm', ...o, y: o.y || 0 }; o.pose === 'lie' ? lying(p, g, t) : person(p, g, t); } }))].sort((a, b) => a.z - b.z); items.forEach(i => i.f());
+  const L = actorsAt(R, t), places = new Map(R.props.map(p => [p, standOn(R, p)])), depth = p => p.z ?? (p.front ? 1e4 : (p.y || 0) - 30), drawProp = p0 => { const p = moved(R, p0, t, false), st = places.get(p0); if (st) { p.y = st.y; if (st.on) { const m = moved(R, st.on, t, false); if (p0.to == null && !p0.enter && !p0.exit) p.x = m.x + st.dx; if (m.hidden) p.hidden = true; } } if (p.hidden || (p.show != null && t < cue(R, p.show)) || (p.hide != null && t >= cue(R, p.hide))) return; const f = PROPS[p.p]; if (!f) return oops(R.i, `no prop called "${p.p}"`); const s = (p.s || 1) * (p.show != null && !p.noPop ? pop((t - cue(R, p.show)) / .3) : 1); if (s <= 0) return; at(p.x || 0, p.y || 0, s, () => f({ ...p, roll: 0, ...(p.rolled ? { roll: 1 } : p.roll ? { roll: p.roll } : {}), tl: t, when: q => cue(R, q), k: clamp((t - R.s) / (R.end - R.s)), talking: talking(R, t) ? R.by : null }, p.rolled ? (p.face === -1 ? -p.rolled : p.rolled) : t), p.rot || 0, p.face || 1); };
+  const items = [...R.props.map((p, i) => ({ z: places.get(p)?.on ? Math.max(p.z ?? -1e9, p.front ? 1e4 : -1e9, depth(places.get(p).on) + .5 + i * .01) : depth(p), f: () => drawProp(p) })), ...L.map(o => ({ z: o.z ?? (o.y || 0), f: () => { const p = STORY.cast[o.who]; if (o.act && !ACTS[o.act]) oops(R.i, `no act called "${o.act}"`); if (o.item && !ITEMS[o.item]) oops(R.i, `no item called "${o.item}"`); const g = { y: 0, mood: 'calm', ...o, y: o.y || 0 }; o.pose === 'lie' ? lying(p, g, t) : person(p, g, t); } }))].sort((a, b) => a.z - b.z); items.forEach(i => i.f());
   for (const x of R.text || []) { const s0 = cue(R, x.on), k = pop((t - s0) / .3); if (k > 0) at(x.x || 0, x.y ?? -560, k, () => { if (x.plate) { c.font = `700 ${x.size || 90}px ${FONT}`; const w = c.measureText(x.t).width + 60; box(-w / 2, -(x.size || 90) * .72, w, (x.size || 90) * 1.44, 20, x.plate, 5); } words(x.t, 0, 0, x.size || 90, x.col || INK); }); }
   if (q.time === 'rain' && outdoors) for (let i = 0; i < 90; i++) { const p = (t * (1.3 + rnd(i, 2) * .5) + rnd(i, 3)) % 1, x = pad.l + rnd(i, 4) * (pad.r - pad.l), y = pad.t + p * (pad.b - pad.t); stroke([[x, y], [x - 9, y + 44]], 'rgba(235,245,255,.5)', 2.6); }
   c.restore(); const heads = L.map(o => { const A = AGES[STORY.cast[o.who].age] || AGES.adult, s = sc(o), x = (o.x + (o.pose === 'lie' ? -186 * s * o.face : 4) - cam.x) * cam.z + W / 2, y = (headY(o) - cam.y) * cam.z + H / 2; return { who: o.who, x, y, r: 62 * A.head * s * cam.z, top: y - ((o.item === 'umbrella' ? 190 : 0) + 88 * A.head) * s * cam.z }; });
@@ -103,6 +148,9 @@ function frame(t) {
 // checks every row and returns a plain list of things to fix
 function audit() {
   ROWS.forEach((R, i) => { const len = R.end - R.s; for (const k of [.06, .5, .95]) { const t = R.s + len * k; frame(t); const cam = camera(R, t), L = peopleAt(R, t); L.forEach((o, a) => { const s = sc(o), sx = (o.x - cam.x) * cam.z + W / 2, w = (o.pose === 'lie' ? 250 : 62) * s * cam.z, fy = ((o.y || 0) - cam.y) * cam.z + H / 2; if (!o.vx && !o.enter && !o.exit && sx + w > 0 && sx - w < W && (sx - w < -4 || sx + w > W + 4)) oops(i, `${o.who} is cut by the edge of the frame`); if (sx + w > 0 && sx - w < W && fy > H + 4) oops(i, `${o.who}'s feet are below the frame`); L.slice(a + 1).forEach(p => { if (!o.vx && !p.vx && !o.hug && !p.hug && o.pose !== 'lie' && p.pose !== 'lie' && Math.abs(o.x - p.x) < (o.pose === 'sit' || p.pose === 'sit' ? 150 : 105) * Math.max(sc(o), sc(p)) && Math.abs(headY(o) - headY(p)) < 130) oops(i, `${o.who} and ${p.who} stand on top of each other`); }); }); }
+    for (const p of R.props) if ((standOn(R, p) || {}).lost) oops(i, `${p.p} hangs in the air: give it a table, stool or other furniture below (same x), or add float: true if it really flies`);
+    if (!riding(R) && OWN_SETS.includes(R.set)) for (const p of R.people) { if (p.sitOn && TOPS[p.sitOn] && !near(R, p, p.sitOn, { chair: 110, stool: 110 }[p.sitOn] || 280)) oops(i, `${p.who} sits in the air: add { p: '${p.sitOn}', x: ${p.x || 0} } to props`); if (p.pose === 'lie' && (p.y || 0) < -40 && !near(R, p, 'bed', 280) && !near(R, p, 'cot', 240)) oops(i, `${p.who} lies in the air: add a bed or cot at x: ${p.x || 0}`); if (!p.sitOn && p.pose !== 'lie' && !p.float && (p.y || 0) < -110) oops(i, `${p.who} stands above the ground: y should be between -90 and 40`); }
+    for (const p of R.props) if (['table', 'desk', 'chair', 'stool', 'bench', 'sofa', 'bed', 'cot', 'cupboard', 'shelf', 'fridge', 'stove', 'tv'].includes(p.p) && !p.float && (p.y || 0) < -110 && OWN_SETS.includes(R.set)) oops(i, `${p.p} stands above the floor: y should be between -90 and 40`);
     if (len > 8) oops(i, `is ${len.toFixed(1)} s long: split it or add an action on a word`); for (const f of R.sfx || []) cue(R, f.on); if (R.by && !STORY.cast[R.by]) oops(i, `"${R.by}" is not in the cast`); R.people.forEach(p => STORY.cast[p.who] || oops(i, `"${p.who}" is not in the cast`)); if (R.by && STORY.cast[R.by] && !R.people.some(p => p.who === R.by) && !R.voiceOff) oops(i, `${R.by} speaks but is not on screen (add voiceOff:true if that is meant)`); });
   return PROBLEMS;
 }
